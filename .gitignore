@@ -1,22 +1,11 @@
-# API keys and credentials
+.venv/
+__pycache__/
 .env
 .env.*
+!.env.example
 .streamlit/secrets.toml
-
-# Virtual environment
-.venv/
-venv/
-
-# Python cache
-__pycache__/
-*.pyc
-
-# Local customer databases and backups
 *.db
-*.db-*
 *.sqlite
 *.sqlite3
-data/backups/
-
-# Editor files
-.vscode/
+*.db-wal
+*.db-shm
