@@ -3,6 +3,8 @@
 import argparse
 import json
 import secrets
+import re
+import unicodedata
 from datetime import date, datetime, time, timedelta, timezone
 
 from pydantic import ValidationError
@@ -25,24 +27,70 @@ DEMO_NOTE = (
 )
 
 
+def _menu_key(value):
+    """Normalize common spellings, punctuation and spacing without guessing dishes."""
+    value = unicodedata.normalize("NFKC", str(value or "")).casefold()
+    value = re.sub(
+        r"\bbar[\W_]*b[\W_]*q\b|\bbarbeque\b|\bbarbecue\b|\bb[\W_]*b[\W_]*q\b",
+        "bbq", value
+    )
+    value = re.sub(r"\b(?:kebabs?|kababs?|kabobs?)\b", "kabab", value)
+    value = re.sub(r"\bplatters\b", "platter", value)
+    value = re.sub(r"\btikkas\b", "tikka", value)
+    return " ".join(re.findall(r"\w+", value.replace("_", " ")))
+
+
 def search_menu(query: str = "", max_price_pkr: int | None = None) -> dict:
-    """Search the stored Bar.B.Q Tonight menu by name, category or budget."""
-    query = query.strip().casefold()
-    results = []
+    """Search stored menu by dish, category or budget; supports BBQ aliases."""
+    key = _menu_key(query)
+    words = set(key.split())
+    ranked = []
+
     for item in get_menu():
-        text = f"{item['name']} {item['category']}".casefold()
-        if query and query not in text:
+        name = _menu_key(item["name"])
+        variant = _menu_key(item.get("variant"))
+        category = _menu_key(item["category"])
+        dish_words = set(f"{name} {variant}".split())
+        searchable = dish_words | set(category.split())
+
+        if words and not words.issubset(searchable):
             continue
-        price = item["price_pkr"]
-        if max_price_pkr is not None and (price is None or price > max_price_pkr):
-            continue
-        results.append({
+
+        if key and key in (name, f"{name} {variant}".strip()):
+            rank = 0
+        elif words.issubset(dish_words):
+            rank = 1
+        else:
+            rank = 2
+
+        result = {
             "item_id": item["item_id"],
             "name": item["name"],
             "category": item["category"],
-            "price_pkr": price,
+            "price_pkr": item["price_pkr"],
             "source": item["source_url"],
-        })
+        }
+        # Keep verified descriptions and variants available without adding nulls
+        # to every result; preserve any qualifications from the saved source.
+        for field in ("variant", "description", "description_source_url",
+                      "description_scope", "price_note"):
+            if item.get(field):
+                result[field] = item[field]
+        ranked.append((rank, result))
+
+    # Exact dish matches take priority (including multiple priced variants).
+    # Apply budget AFTER this selection to avoid substituting another dish
+    # simply because the exact requested one exceeds the requested budget.
+    if key and any(rank == 0 for rank, _ in ranked):
+        ranked = [(rank, item) for rank, item in ranked if rank == 0]
+    ranked.sort(key=lambda row: row[0])
+
+    results = [
+        item for _, item in ranked
+        if max_price_pkr is None or (
+            item["price_pkr"] is not None and item["price_pkr"] <= max_price_pkr
+        )
+    ]
     return {
         "status": "success" if results else "not_found",
         "total_results": len(results),
