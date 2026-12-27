@@ -1,0 +1,174 @@
+{
+  "schema_version": "1.0",
+  "restaurant": "Bar.B.Q Tonight",
+  "branch": "Clifton, Karachi",
+  "currency": "PKR",
+  "collected_on": "2026-12-26",
+  "project_notice": "Unofficial student prototype; no connection to the restaurant's systems.",
+  "data_kind": "simulated_assignment_rules",
+  "official_restaurant_policy": false,
+  "source": {
+    "title": "Saffron Courtyard: Restaurant Knowledge Base",
+    "file_name": "faculty-697f59df783cba4d57226800-1797877983697-6f8fb4c7-ccd3-4413-ada2-8cc80d95024d.pdf",
+    "library_file_id": "libfile_bc1a1f6718ec8191a09590d568830765",
+    "pages": [
+      1,
+      2
+    ]
+  },
+  "disclaimer": "All rules here are fictional coursework rules, not verified Bar.B.Q Tonight policies. All transactions are local mock operations.",
+  "timezone": "Asia/Karachi",
+  "hours": {
+    "saturday_to_thursday": {
+      "open": "12:00",
+      "close": "23:00"
+    },
+    "friday": {
+      "open": "14:00",
+      "close": "23:00"
+    },
+    "last_delivery_order": "22:15",
+    "last_reservation_start": "21:30",
+    "note": "This is original assignment schedule; do not present as restaurant's published hours."
+  },
+  "order": {
+    "minimum_food_subtotal_pkr": 800,
+    "max_quantity_per_item": 20,
+    "larger_orders_contact_manager": true,
+    "confirmation_required": true,
+    "confirmation_fields": [
+      "items",
+      "total",
+      "address"
+    ],
+    "cancellation_window_minutes": 5,
+    "payment_method": "cash_on_delivery",
+    "tax_handling": {
+      "assignment_prices_are_tax_inclusive": true,
+      "demo_convention": "For classroom calculations only, use listed menu numbers as simulated tax-inclusive unit prices. Real menu is subject to SST; do not claim the demo total matches restaurant's actual bill."
+    }
+  },
+  "delivery": {
+    "other_areas_allowed": false,
+    "areas": [
+      {
+        "name": "Clifton",
+        "fee_pkr": 100,
+        "eta_min_minutes": 30,
+        "eta_max_minutes": 40
+      },
+      {
+        "name": "DHA",
+        "fee_pkr": 150,
+        "eta_min_minutes": 35,
+        "eta_max_minutes": 50
+      },
+      {
+        "name": "Saddar",
+        "fee_pkr": 200,
+        "eta_min_minutes": 40,
+        "eta_max_minutes": 55
+      },
+      {
+        "name": "PECHS",
+        "fee_pkr": 250,
+        "eta_min_minutes": 45,
+        "eta_max_minutes": 60
+      }
+    ]
+  },
+  "tables": [
+    {
+      "table_id": 1,
+      "seats": 2,
+      "location": "Indoor"
+    },
+    {
+      "table_id": 2,
+      "seats": 2,
+      "location": "Indoor"
+    },
+    {
+      "table_id": 3,
+      "seats": 2,
+      "location": "Indoor"
+    },
+    {
+      "table_id": 4,
+      "seats": 4,
+      "location": "Indoor"
+    },
+    {
+      "table_id": 5,
+      "seats": 4,
+      "location": "Indoor"
+    },
+    {
+      "table_id": 6,
+      "seats": 4,
+      "location": "Indoor"
+    },
+    {
+      "table_id": 7,
+      "seats": 4,
+      "location": "Indoor"
+    },
+    {
+      "table_id": 8,
+      "seats": 6,
+      "location": "Family hall"
+    },
+    {
+      "table_id": 9,
+      "seats": 6,
+      "location": "Family hall"
+    },
+    {
+      "table_id": 10,
+      "seats": 10,
+      "location": "Private room"
+    }
+  ],
+  "reservation": {
+    "duration_minutes": 90,
+    "allow_overlap": false,
+    "advance_days_max": 30,
+    "first_start": "opening_time",
+    "allocation": "smallest free table that fits party",
+    "join_tables": false,
+    "max_party_size": 10,
+    "larger_parties_contact_manager": true,
+    "grace_period_minutes": 15,
+    "cancel_at_least_hours_before": 2,
+    "fee_pkr": 0
+  },
+  "complaints": {
+    "valid_order_id_required": true,
+    "report_within_hours": 24,
+    "manager_review_working_days": 2,
+    "agent_can_approve_refunds": false,
+    "agent_can_promise_refunds": false,
+    "agent_can_approve_discounts": false,
+    "agent_can_promise_free_items": false
+  },
+  "other_assignment_rules": {
+    "dine_in_payment": [
+      "cash",
+      "card"
+    ],
+    "free_parking_for_dine_in": true,
+    "all_meat_halal": true,
+    "alcohol_served": false,
+    "kitchen_handles": [
+      "nuts",
+      "gluten",
+      "dairy",
+      "egg",
+      "fish",
+      "soy"
+    ],
+    "allergen_free_guarantee": false,
+    "note": "Fictional restaurant rules only. Do not transfer Saffron item-level allergies or vegetarian claims to Bar.B.Q Tonight items."
+  },
+  "fallback": "If the information is missing, state that it is unknown and refer to the manager."
+}

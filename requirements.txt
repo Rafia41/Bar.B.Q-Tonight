@@ -1,0 +1,4 @@
+pydantic-ai-slim[groq]
+python-dotenv
+pydantic
+streamlit>=1.40

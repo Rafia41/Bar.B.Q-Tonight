@@ -1,0 +1,71 @@
+{
+  "schema_version": "1.0",
+  "restaurant": "Bar.B.Q Tonight",
+  "branch": "Clifton, Karachi",
+  "currency": "PKR",
+  "collected_on": "2026-12-26",
+  "project_notice": "Unofficial student prototype; no connection to the restaurant's systems.",
+  "data_kind": "official_public_restaurant_facts",
+  "name": "Bar.B.Q Tonight",
+  "branch_id": "clifton-karachi",
+  "address": "Com 5/1, Boating Basin, Block 5, Clifton, Karachi, Pakistan",
+  "phone": [
+    "021-111-227-111",
+    "021-37130419"
+  ],
+  "email": "info@bbqtonight.com",
+  "website": "https://www.barbq-tonight.com/",
+  "menu_url": "https://www.barbq-tonight.com/menu",
+  "order_url": "https://order.barbq-tonight.com/",
+  "founded_date": "1988-11-10",
+  "cuisine": [
+    "Pakistani",
+    "Barbecue"
+  ],
+  "additional_menu_cuisines": [
+    "Afghan and Middle Eastern",
+    "Steaks",
+    "Seafood"
+  ],
+  "services": {
+    "dine_in": true,
+    "outdoor_dining": true,
+    "reservations_by_phone": true,
+    "online_ordering": true,
+    "home_delivery": true
+  },
+  "opening_hours": {
+    "scope": "Outdoor dining as labeled on official homepage",
+    "opens": "12:00",
+    "closes": "00:00",
+    "closes_next_day": true,
+    "days": null,
+    "timezone": "Asia/Karachi",
+    "note": "Homepage publishes 12 noon to midnight for Clifton; day-specific, holiday, indoor and delivery hours not separately verified.",
+    "source_url": "https://www.barbq-tonight.com/"
+  },
+  "published_policies": {
+    "reservations": "Call ahead to reserve a table.",
+    "delivery": "Online ordering and delivery advertised; precise delivery coverage not published in sources inspected.",
+    "menu_tax": "Prices subject to Sindh sales tax; rate not specified in menu.",
+    "cancellation": null,
+    "refunds": null,
+    "complaints": null,
+    "booking_duration": null,
+    "table_inventory": null,
+    "payment_methods": null,
+    "parking": null,
+    "halal_certification": null,
+    "allergen_policy": null,
+    "delivery_fees": null,
+    "minimum_order": null
+  },
+  "sources": {
+    "address_phone_email": "https://www.barbq-tonight.com/branches",
+    "history_services_hours": "https://www.barbq-tonight.com/",
+    "tax": "https://www.barbq-tonight.com/menu/Clifton2.webp",
+    "menu": "https://www.barbq-tonight.com/menu",
+    "order_link": "https://order.barbq-tonight.com/"
+  },
+  "unknown_data_policy": "Ask the restaurant directly; never use assignment rules as official policy."
+}
