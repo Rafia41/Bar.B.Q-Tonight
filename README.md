@@ -175,7 +175,7 @@ Use the existing document index configured with embedded `chunk_text`, or let th
 streamlit run app.py
 ```
 
-Open **http://localhost:8501** in your browser.
+Open **https://dinetonight-ai-app.streamlit.app/** in your browser.
 
 For the terminal-based assistant instead:
 
@@ -199,7 +199,7 @@ References are generated dynamically, for example `ORD-K7M4P2X9`, `RES-B5N8K2P4`
 Open:
 
 ```text
-http://localhost:8501/?admin=1
+https://dinetonight-ai-app.streamlit.app/?admin=1
 ```
 
 Enter the password configured in `ADMIN_PASSWORD`.
