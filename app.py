@@ -866,6 +866,68 @@ p {line-height:1.75;}
   .hero-copy h1 { font-size: 1.95rem !important; }
 }
 /* END BBQ RESPONSIVE MOBILE OVERRIDES */
+
+/* First-visit assistant greeting: gentle movement, no automatic chat opening. */
+@keyframes bbqLauncherWave {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  18% { transform: translateY(-7px) rotate(-9deg); }
+  36% { transform: translateY(-3px) rotate(8deg); }
+  54% { transform: translateY(-5px) rotate(-6deg); }
+  72% { transform: translateY(-1px) rotate(3deg); }
+  86% { transform: translateY(0) rotate(0deg); }
+}
+@keyframes bbqLauncherGreeting {
+  0%, 100% { opacity: 0; visibility: hidden; transform: translateY(-50%) translateX(5px); }
+  8%, 83% { opacity: 1; visibility: visible; transform: translateY(-50%) translateX(0); }
+  94% { opacity: 0; visibility: visible; transform: translateY(-50%) translateX(5px); }
+}
+.st-key-chat_launcher :is(.st-key-launcher_intro, .st-key-launcher_idle) {
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  gap: 0 !important;
+}
+.st-key-chat_launcher .st-key-launcher_intro button {
+  animation: bbqLauncherWave 1.35s ease-in-out .45s 2;
+  transform-origin: center bottom;
+}
+.st-key-chat_launcher .st-key-launcher_intro button::before {
+  content: "Assalam-o-Alaikum! How can I help?";
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 11px);
+  display: block;
+  width: 206px;
+  max-width: calc(100vw - 105px);
+  box-sizing: border-box;
+  padding: 10px 13px;
+  border: 1px solid #e6decd;
+  border-radius: 13px 13px 3px 13px;
+  background: #fffdf9;
+  color: #253d31;
+  box-shadow: 0 5px 20px #182c262a;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: break-word;
+  font: 500 12px/1.55 'Poppins', Arial, sans-serif;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  animation: bbqLauncherGreeting 6.5s ease .8s both;
+}
+@media (max-width: 767px) {
+  .st-key-chat_launcher .st-key-launcher_intro button::before {
+    width: 192px;
+    max-width: calc(100vw - 108px);
+    padding: 9px 11px;
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-key-chat_launcher .st-key-launcher_intro button { animation: none !important; }
+  .st-key-chat_launcher .st-key-launcher_intro button::before { display: none !important; animation: none !important; }
+}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -884,7 +946,7 @@ def initialize_state():
         "chat": [], "history": [], "pending_action": None,
         "last_receipt": None, "admin_authenticated": False,
         "queued_prompt": None, "queued_retry": False, "retry_prompt": None,
-        "chat_open": False, "page": "Home",
+        "chat_open": False, "page": "Home", "launcher_greeted": False,
     }
     for key, value in defaults.items():
         if key not in st.session_state:
@@ -1325,12 +1387,17 @@ def home_page():
 
 def floating_chat():
     if not st.session_state.chat_open:
+        # Show the welcome animation only once per browser session.
+        first_visit = not st.session_state.get("launcher_greeted", False)
         with st.container(key="chat_launcher"):
-            st.button("", key="open_chat", icon=":material/support_agent:",
-                      help="Bar.B.Q Tonight — AI restaurant assistant", type="primary",
-                      use_container_width=True, on_click=toggle_chat)
+            with st.container(key="launcher_intro" if first_visit else "launcher_idle"):
+                st.button("", key="open_chat", icon=":material/smart_toy:",
+                          help="Bar.B.Q Tonight — AI restaurant assistant", type="primary",
+                          use_container_width=True, on_click=toggle_chat)
+        st.session_state.launcher_greeted = True
         return
 
+    st.session_state.launcher_greeted = True
     with st.container(key="floating_chat"):
         with st.container(key="assistant_header"):
             head, restart, close = st.columns([5.2, 1, 1], vertical_alignment="center")
