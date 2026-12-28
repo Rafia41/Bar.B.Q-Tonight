@@ -99,6 +99,111 @@ def search_menu(query: str = "", max_price_pkr: int | None = None) -> dict:
     }
 
 
+def direct_menu_reply(prompt: str) -> str | None:
+    """Answer unambiguous read-only menu requests directly from SQLite.
+
+    Return None for transactional, conversational, ambiguous or unsupported
+    questions so the normal Pydantic AI agent can handle them.
+    """
+    query = _menu_key(prompt)
+    if not query or re.search(
+        r"\b(order|buy|book|reserve|cancel|complaint|refund|track|status|"
+        r"delivery|address|phone|allergy|allergen|without|confirm|chahiye)\b",
+        query,
+    ):
+        return None
+
+    # Strip only known read-only request phrases, not arbitrary words.
+    query = re.sub(
+        r"^(?:please\s+)?(?:show me|show|list all|list|tell me about|"
+        r"tell me|what is the price of|what is|what are|how much is|"
+        r"price of|do you have|do you serve)\s+", "", query
+    )
+    query = re.sub(r"^(?:all|the)\s+", "", query)
+    query = re.sub(
+        r"\s+(?:options|items|menu|prices?|ki prices?|dikhao|"
+        r"batao|kya hai|kya hain|available)$", "", query
+    )
+    if not query:
+        return None
+
+    aliases = {
+        "dessert": "desserts", "sweet": "desserts", "sweets": "desserts",
+        "meetha": "desserts", "meethay": "desserts",
+        "drinks": "beverages", "beverage": "beverages",
+        "starters": "appetizers", "appetizer": "appetizers",
+        "seafood": "seafood specialities",
+        "bbq platter": "bbq special platter",
+        "bbq dishes": "bbq dishes",
+        "bbq specialities": "bbq specialities",
+        "tandoor": "from our tandoor",
+    }
+    query = aliases.get(query, query)
+
+    menu = get_menu()
+    # Use a true category match before dish matching. Never infer that a
+    # category is empty from a RAG top-k selection.
+    category = next(
+        (item["category"] for item in menu
+         if _menu_key(item["category"]) == query), None
+    )
+    known_name = any(
+        query in (_menu_key(item["name"]),
+                  _menu_key(f"{item['name']} {item.get('variant') or ''}"))
+        for item in menu
+    )
+    # These are unambiguous browse terms, not orders or requests to mutate data.
+    browse_terms = {"platter", "bbq", "kabab", "seekh kabab", "soup",
+                    "salad", "naan", "tikka", "steak"}
+    if category is None and not known_name and query not in browse_terms:
+        return None
+    if category is not None:
+        items = [item for item in menu if item["category"] == category]
+    else:
+        items = search_menu(query)["items"]
+    if not items:
+        return None
+
+    def cell(value):
+        value = " ".join(str(value or "").splitlines())
+        return re.sub(r"([\\|*_<>])", r"\\\1", value)
+
+    def price(item):
+        amount = item.get("price_pkr")
+        return f"{amount:,}" if amount is not None else "Not published"
+
+    heading = category or (items[0]["name"] if len(items) == 1 else "Matching dishes")
+    lines = [
+        f"**{cell(heading)}**",
+        "",
+        "| Dish | Price (PKR) |",
+        "| :--- | ---: |",
+    ]
+    for item in items:
+        name = cell(item["name"])
+        if item.get("variant"):
+            name += f" ({cell(item['variant'])})"
+        lines.append(f"| {name} | {price(item)} |")
+    if len(items) == 1 and items[0].get("description"):
+        lines += ["", cell(items[0]["description"])]
+        if items[0].get("description_scope"):
+            lines += [cell(items[0]["description_scope"])]
+    sources = list(dict.fromkeys(
+        url for item in items
+        for url in (item.get("source_url") or item.get("source"),
+                    item.get("description_source_url") if len(items) == 1 else None)
+        if url and url.startswith("https://www.barbq-tonight.com/")
+    ))
+    lines += ["", f"**{len(items)}** listed dish(es)." if len(items) > 1 else "",
+              "Published prices exclude applicable SST. Live availability is unverified."]
+    if sources:
+        lines += ["", " · ".join(
+            f"[Menu source {i + 1}]({url})" for i, url in enumerate(sources)
+        )]
+    lines += ["", "Would you like to order an item?"]
+    return "\n".join(lines)
+
+
 def _quote(conn, items: list[OrderItem], area: str) -> dict:
     """Calculate with authoritative local DB prices using one connection."""
     if not items:
@@ -449,7 +554,7 @@ def check_table_availability(guests: int, booking_date: date, booking_time: time
 
 def book_table(reservation: ReservationRequest, expected_table_id: int,
                confirmed: bool = False) -> dict:
-    """Book the reviewed demo table only after explicit user confirmation."""
+    """Book the exact reviewed, fitting available table after explicit confirmation."""
     if confirmed is not True:
         return {"status": "confirmation_required",
                 "message": "Confirm the date, time, guests and table first."}
@@ -471,10 +576,12 @@ def book_table(reservation: ReservationRequest, expected_table_id: int,
         tables = _available_tables(conn, slot)
         if not tables:
             return {"status": "unavailable", "message": "No fitting demo table remains."}
-        table = tables[0]
-        if table["table_id"] != expected_table_id:
-            return {"status": "availability_changed", "recommended_table": table,
-                    "message": "The recommended table changed. Review and confirm again."}
+        # The explicitly reviewed table may be any available table that fits.
+        # Never silently substitute a different table when the selected one is taken.
+        table = next((t for t in tables if t["table_id"] == expected_table_id), None)
+        if table is None:
+            return {"status": "availability_changed", "recommended_table": tables[0],
+                    "message": "The selected table is no longer available for this party and time. Choose and confirm another table."}
 
         reservation_id = _new_reference_id(conn, "RES")
         created_at = datetime.now(PKT).isoformat(timespec="seconds")

@@ -10,7 +10,7 @@ import sqlite3
 from contextlib import closing
 from html import escape
 from uuid import uuid4
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, time as booking_clock
 from pathlib import Path
 
 import streamlit as st
@@ -23,7 +23,7 @@ st.set_option("client.toolbarMode", "minimal")
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
 import database
-from tools import PKT
+from tools import PKT, check_table_availability, book_table
 from agent import (build_web_agent, execute_web_action, customer_text,
                    normalize_reference)
 
@@ -1089,6 +1089,74 @@ button[title="Manage app" i] {
   }
 }
 
+
+/* Reservation map — each entire card is a native accessible button. */
+.st-key-reservation_filters,.st-key-reservation_selected_details {background:#fffdf8;border-color:#ded9cc!important;border-radius:18px!important;padding:20px!important;}
+.rv-availability-bar {background:#e6eee6;border:1px solid #c5d7c6;color:#263e30;padding:14px 17px;border-radius:12px;font-size:.88rem;line-height:1.5;}
+.rv-legend {display:flex;gap:11px 18px;flex-wrap:wrap;align-items:center;font-size:12px;color:#454b45;padding:5px 0 14px;}
+.rv-legend span {display:inline-flex;gap:6px;align-items:center;white-space:nowrap;}
+.rv-legend i {display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--seat-dot);flex:none;}
+.rv-free {--seat-dot:#64916e;}.rv-recommended {--seat-dot:#b18355;}.rv-selected {--seat-dot:#253d31;}.rv-unavailable {--seat-dot:#bb827a;}.rv-small,.rv-unchecked {--seat-dot:#a3a095;}
+.st-key-reservation_floorplan {background:#efebdf;border:1px solid #ddd5c3;border-radius:20px;padding:16px!important;}
+.st-key-reservation_floorplan [class*="st-key-reservation_room_"]:not([class*="st-key-reservation_room_row_"]) {background:#fffdf8;border:1px solid #d8d2c2!important;border-radius:15px!important;padding:16px!important;}
+.rv-room-heading {display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:0 0 12px;}
+.rv-room-title {font:600 18px/1.35 'Poppins',Arial,sans-serif;color:#253d31;}
+.rv-room-meta {font-size:12px;line-height:1.6;color:#687467;margin-top:3px;}
+.rv-room-count {background:#e8efe4;color:#315740;padding:5px 9px;font-size:10px;font-weight:600;border-radius:18px;white-space:nowrap;}
+[class*="st-key-reservation_room_row_"] [data-testid="stHorizontalBlock"] {align-items:stretch!important;gap:12px!important;}
+[class*="st-key-rv_tile_"] {padding:0!important;gap:0!important;min-width:0!important;overflow:visible!important;}
+/* The style-only markdown has no visual footprint, so no overlapping widgets. */
+[class*="st-key-rv_tile_"] [data-testid="stElementContainer"]:has(style) {height:0!important;min-height:0!important;display:none!important;margin:0!important;padding:0!important;}
+[class*="st-key-rv_tile_"] [data-testid="stVerticalBlock"] {gap:0!important;overflow:visible!important;}
+[class*="st-key-rv_tile_"] button {box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important;flex-direction:column!important;min-width:0!important;width:100%!important;height:auto!important;min-height:148px!important;max-height:none!important;padding:91px 7px 14px!important;gap:0!important;border:1px solid #b9cdb7!important;border-radius:13px!important;background-color:#eef3e9!important;background-repeat:no-repeat!important;background-size:86px 80px!important;background-position:center 9px!important;color:#254633!important;box-shadow:none!important;white-space:normal!important;overflow:visible!important;transition:background-color .16s,box-shadow .16s!important;}
+[class*="st-key-rv_tile_"] button [data-testid="stMarkdownContainer"], [class*="st-key-rv_tile_"] button p {height:auto!important;max-height:none!important;min-height:0!important;overflow:visible!important;white-space:normal!important;text-align:center!important;line-height:1.65!important;font-size:12px!important;word-break:normal!important;margin:0!important;color:inherit!important;font-family:'Poppins',Arial,sans-serif!important;font-weight:400!important;}
+[class*="st-key-rv_tile_"] button strong {font-weight:600!important;color:inherit!important;}
+[class*="st-key-rv_tile_"] button:hover:not(:disabled) {border-color:#43744f!important;box-shadow:0 3px 12px #253d3120!important;transform:none!important;}
+[class*="st-key-rv_tile_"] button:focus-visible {outline:3px solid #8aab8e!important;outline-offset:2px;}
+[class*="st-key-rv_tile_recommended_"] button {background-color:#f8eddf!important;border-color:#d0b08c!important;color:#684b2e!important;}
+[class*="st-key-rv_tile_selected_"] button {background-color:#253d31!important;border-color:#253d31!important;color:#ffffff!important;box-shadow:0 3px 12px #253d3130!important;}
+[class*="st-key-rv_tile_unavailable_"] button {background-color:#f5eae7!important;border-color:#ddc1bc!important;color:#805650!important;}
+[class*="st-key-rv_tile_small_"] button,[class*="st-key-rv_tile_unchecked_"] button {background-color:#f0eee7!important;border-color:#d9d6ca!important;color:#77776e!important;}
+[class*="st-key-rv_tile_"] button:disabled {opacity:1!important;cursor:not-allowed!important;transform:none!important;}
+.rv-selected-heading {display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap;padding-bottom:10px;}
+.rv-selected-title {font-size:clamp(17px,2vw,23px);line-height:1.35;font-weight:600;color:#253d31;}
+.rv-picked-pill {background:#253d31;color:white;border-radius:30px;padding:7px 12px;font-size:11px;}
+.st-key-reservation_selected_details table {width:100%!important;margin:4px 0 14px!important;border-collapse:collapse!important;}
+.st-key-reservation_selected_details th,.st-key-reservation_selected_details td {padding:11px 15px!important;font-size:.86rem!important;line-height:1.5!important;}
+.st-key-reservation_selected_details [data-testid="stForm"] {border:0!important;padding:0!important;}
+@media(max-width:767px) {
+ .st-key-reservation_filters,.st-key-reservation_selected_details {padding:13px!important;}
+ .st-key-reservation_floorplan {padding:9px!important;}
+ .st-key-reservation_floorplan [class*="st-key-reservation_room_"]:not([class*="st-key-reservation_room_row_"]) {padding:12px!important;}
+ [class*="st-key-reservation_room_row_"] [data-testid="stHorizontalBlock"] {display:flex!important;gap:8px!important;flex-wrap:wrap!important;}
+ [class*="st-key-reservation_room_row_"] [data-testid="stColumn"] {flex:1 1 calc(45% - 8px)!important;min-width:0!important;width:auto!important;}
+ [class*="st-key-rv_tile_"] button {min-height:134px!important;padding:80px 5px 12px!important;background-size:75px 70px!important;background-position:center 7px!important;}
+ [class*="st-key-rv_tile_"] button p {font-size:11px!important;}
+ .rv-room-title {font-size:16px;}.rv-room-meta {font-size:11px;}.rv-legend {gap:9px 12px;font-size:11px;}
+ .st-key-reservation_selected_details th,.st-key-reservation_selected_details td {padding:9px!important;font-size:12px!important;}
+}
+
+/* Reservation confirmation modal: restrained cream and deep-green receipt. */
+[data-testid="stDialog"]:has(.st-key-reservation_thankyou) {z-index:2000!important;}
+[data-testid="stDialog"] [role="dialog"]:has(.st-key-reservation_thankyou) {background:#fffdf8!important;border:1px solid #e2ddcf!important;border-radius:22px!important;box-shadow:0 28px 100px #142c2360!important;width:min(520px,calc(100vw - 24px))!important;max-width:calc(100vw - 24px)!important;}
+.st-key-reservation_thankyou {gap:12px!important;font-family:'Poppins',Arial,sans-serif!important;}
+.rv-thankyou-icon {width:62px;height:62px;margin:2px auto 12px;background:#e5eee4;border:1px solid #c3d9c4;border-radius:50%;display:grid;place-items:center;}
+.rv-thankyou-icon span {width:23px;height:12px;border-left:3px solid #385e43;border-bottom:3px solid #385e43;transform:rotate(-45deg) translateY(-2px);display:block;}
+.rv-thankyou-title {font:600 22px/1.35 'Poppins',Arial,sans-serif;color:#253d31;text-align:center;}
+.rv-thankyou-subtitle {font:400 13px/1.6 'Poppins',Arial,sans-serif;color:#64695f;text-align:center;margin:7px 0 19px;}
+.st-key-reservation_thankyou .rv-confirmation-table {width:100%!important;border:0!important;border-collapse:collapse!important;margin:0!important;table-layout:fixed!important;background:transparent!important;}
+.st-key-reservation_thankyou .rv-confirmation-table tbody tr {background:transparent!important;border:0!important;border-bottom:1px solid #e9e5db!important;}
+.st-key-reservation_thankyou .rv-confirmation-table th,.st-key-reservation_thankyou .rv-confirmation-table td {width:50%;border:0!important;background:transparent!important;font:400 12px/1.5 'Poppins',Arial,sans-serif!important;text-align:left!important;vertical-align:middle!important;padding:9px 5px!important;color:#283b30!important;overflow-wrap:anywhere;}
+.st-key-reservation_thankyou .rv-confirmation-table tr:first-child td {font-weight:600!important;}
+.rv-confirmed-pill {display:inline-block;background:#e0eee0;border-radius:999px;color:#306343;font:600 11px/1.4 'Poppins',Arial,sans-serif;padding:4px 9px;}
+.rv-confirmation-footnote {font:400 10.5px/1.6 'Poppins',Arial,sans-serif;color:#797c70;margin:13px 0 0!important;}
+.st-key-reservation_thankyou button {background:#253d31!important;color:white!important;border-color:#253d31!important;border-radius:10px!important;min-height:43px!important;}
+.st-key-reservation_thankyou button p {color:white!important;font-weight:600!important;}
+.st-key-rv_receipt_banner {background:#e8efe7;border:1px solid #c9d8c9;border-radius:12px;padding:10px 14px!important;}
+.rv-receipt-inline {font-size:13px;color:#253d31;line-height:1.6;}
+.st-key-rv_receipt_banner button {font-size:12px!important;min-height:36px!important;}
+@media(max-width:520px){.rv-thankyou-title{font-size:20px;}.st-key-reservation_thankyou .rv-confirmation-table td,.st-key-reservation_thankyou .rv-confirmation-table th{padding:7px 3px!important;font-size:11px!important;}.rv-thankyou-icon{width:52px;height:52px;}.rv-thankyou-subtitle{margin-bottom:13px;}}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -1349,6 +1417,71 @@ def reservation_rows(reservation):
     ]
 
 
+def verify_saved_reservation(result):
+    """Read back the committed row from the same SQLite database used by the admin."""
+    if result.get("status") != "confirmed" or not result.get("reservation_id"):
+        raise ValueError("No confirmed reservation reference returned.")
+    with database.get_connection() as conn:
+        row = conn.execute("""
+            SELECT r.reservation_id, r.table_id, r.guests, r.status,
+                   r.start_at, r.end_at, r.created_at, t.seats, t.location
+            FROM reservations r JOIN restaurant_tables t ON t.table_id=r.table_id
+            WHERE r.reservation_id=?
+        """, (result["reservation_id"],)).fetchone()
+    if row is None or row["status"] != "confirmed":
+        raise RuntimeError("Confirmed reservation was not found in the admin database.")
+    if (row["table_id"] != result.get("table", {}).get("table_id")
+            or row["guests"] != result.get("guests")
+            or row["start_at"] != result.get("start_at")
+            or row["end_at"] != result.get("end_at")):
+        raise RuntimeError("Stored reservation does not match the confirmed details.")
+    return {"status": "confirmed", "reservation_id": row["reservation_id"],
+            "table": {"table_id": row["table_id"], "seats": row["seats"], "location": row["location"]},
+            "guests": row["guests"], "start_at": row["start_at"], "end_at": row["end_at"],
+            "created_at": row["created_at"], "booking_fee_pkr": result.get("booking_fee_pkr", 0)}
+
+
+def close_reservation_dialog():
+    st.session_state.pop("reservation_dialog_receipt", None)
+
+
+def show_reservation_dialog(receipt):
+    st.session_state.reservation_dialog_receipt = receipt
+
+
+def reservation_dialog_markup(receipt):
+    """Build the compact receipt to match the approved confirmation design."""
+    table = receipt["table"]
+    arrival = datetime.fromisoformat(receipt["start_at"]).astimezone(PKT)
+    end = datetime.fromisoformat(receipt["end_at"]).astimezone(PKT)
+    rows = [("Reservation ID", receipt["reservation_id"]),
+            ("Selected table", f'T{int(table["table_id"]):02d}'),
+            ("Seating area", str(table["location"]).title()),
+            ("Guests", receipt["guests"]),
+            ("Date", arrival.strftime("%d %b %Y")),
+            ("Arrival time", arrival.strftime("%I:%M %p")),
+            ("End time", end.strftime("%I:%M %p")),
+            ("Booking fee", money(receipt["booking_fee_pkr"]))]
+    body = "".join(f'<tr><th scope="row">{escape(str(label))}</th><td>{escape(str(value))}</td></tr>'
+                   for label, value in rows)
+    return ('<div class="rv-confirmation-content"><div class="rv-thankyou-icon" aria-hidden="true"><span></span></div>'
+            '<div class="rv-thankyou-title">Reservation confirmed</div>'
+            '<div class="rv-thankyou-subtitle">Thank you for choosing Bar.B.Q Tonight.</div>'
+            '<table class="rv-confirmation-table" aria-label="Reservation details"><tbody>' + body +
+            '<tr><th scope="row">Status</th><td><span class="rv-confirmed-pill">Confirmed</span></td></tr></tbody></table>'
+            '<p class="rv-confirmation-footnote">Save your reservation ID. Your booking is stored in this application only.</p></div>')
+
+
+@st.dialog("Thank you!", width="small", on_dismiss=close_reservation_dialog)
+def reservation_confirmation_dialog(receipt):
+    """Use Streamlit's real centered modal; keep it open through incidental reruns."""
+    with st.container(key="reservation_thankyou"):
+        st.markdown(reservation_dialog_markup(receipt), unsafe_allow_html=True)
+        if st.button("Done", key="rv_thankyou_done", type="primary", use_container_width=True):
+            close_reservation_dialog()
+            st.rerun()
+
+
 def action_receipt(kind, result):
     status = result.get("status")
     if kind == "place_order" and status == "confirmed":
@@ -1430,6 +1563,9 @@ def review_pending():
             st.session_state.pending_action = None
             try:
                 result = execute_web_action(pending)
+                if kind == "book_table" and result.get("status") == "confirmed":
+                    result = verify_saved_reservation(result)
+                    st.session_state.reservation_dialog_receipt = result
                 st.session_state.last_receipt = {k:v for k,v in result.items()
                                                 if k not in ("note", "description", "items", "quote")}
                 append_message("assistant", action_receipt(kind, result), [kind],
@@ -1457,18 +1593,12 @@ def top_navigation():
         )
         for col, label, icon in zip(cols[1:], ["Home", "Menu", "Reservations", "Contact"],
                                     ["home", "restaurant_menu", "calendar_month", "location_on"]):
-            if label == "Reservations":
-                col.button(label, key="nav_reserve", icon=f":material/{icon}:",
-                           on_click=queue_prompt, args=("I would like to reserve a table.",), use_container_width=True)
-            else:
-                # Use a dedicated keyed container for active state, and keep
-                # every nav button secondary to avoid the global primary text rule.
-                state = "selected" if st.session_state.page == label else "idle"
-                with col:
-                    with st.container(key=f"nav_{state}_{label.lower()}"):
-                        st.button(label, key=f"nav_{label.lower()}", icon=f":material/{icon}:",
-                                  type="secondary", on_click=set_page, args=(label,),
-                                  use_container_width=True)
+            state = "selected" if st.session_state.page == label else "idle"
+            with col:
+                with st.container(key=f"nav_{state}_{label.lower()}"):
+                    st.button(label, key=f"nav_{label.lower()}", icon=f":material/{icon}:",
+                              type="secondary", on_click=open_reservation_map if label == "Reservations" else set_page,
+                              args=() if label == "Reservations" else (label,), use_container_width=True)
 
 
 HOME_COLLECTIONS = (
@@ -1496,7 +1626,7 @@ def home_page():
         a.button("Explore menu", type="primary", key="hero_menu", icon=":material/restaurant_menu:",
                  on_click=set_page, args=("Menu",), use_container_width=True)
         b.button("Reserve a table", key="hero_reserve", icon=":material/calendar_month:",
-                 on_click=queue_prompt, args=("I would like to reserve a table.",), use_container_width=True)
+                 on_click=open_reservation_map, use_container_width=True)
     with right:
         food_photo("photo-hero", hero=True)
     st.write("")
@@ -1543,7 +1673,8 @@ def home_page():
                         f'<div class="service-card-description">{escape(description)}</div>'
                         '</div>', unsafe_allow_html=True)
                     st.button("Get assistance", key=f"help_{icon}", icon=f":material/{icon}:",
-                              on_click=queue_prompt, args=(prompt,), use_container_width=True)
+                              on_click=open_reservation_map if icon == "calendar_month" else queue_prompt,
+                              args=() if icon == "calendar_month" else (prompt,), use_container_width=True)
 
 
 def floating_chat():
@@ -1593,7 +1724,9 @@ def floating_chat():
                         columns = st.columns(2)
                         for col, (label, prompt, icon) in zip(columns, shortcuts[row:row+2]):
                             col.button(label, key=f"quick_{label}", icon=f":material/{icon}:",
-                                       use_container_width=True, on_click=queue_prompt, args=(prompt,))
+                                       use_container_width=True,
+                                       on_click=open_reservation_map if label == "Reserve a table" else queue_prompt,
+                                       args=() if label == "Reserve a table" else (prompt,))
 
             for index, message in enumerate(st.session_state.chat):
                 render_message(message, index)
@@ -1621,6 +1754,239 @@ def floating_chat():
                 st.rerun()
             st.markdown('<div class="concierge-privacy">Records are stored locally.</div>',
                         unsafe_allow_html=True)
+
+
+def open_reservation_map():
+    """Open the seating map without clearing the customer's conversation."""
+    st.session_state.page = "Reservations"
+    st.session_state.chat_open = False
+
+
+def reservation_inventory():
+    """Read table numbers, seat counts and rooms from the existing database."""
+    with database.get_connection() as conn:
+        return [dict(row) for row in conn.execute(
+            "SELECT table_id, seats, location FROM restaurant_tables ORDER BY table_id"
+        ).fetchall()]
+
+
+def map_availability(table, availability, guests):
+    """Return a map state derived from the same availability tool used by the agent."""
+    if availability.get("status") not in ("success", "unavailable"):
+        return "unchecked", "Not checked"
+    if int(table["seats"]) < guests:
+        return "small", "Too small"
+    table_id = table["table_id"]
+    recommended = availability.get("recommended_table") or {}
+    if table_id == recommended.get("table_id"):
+        return "recommended", "Recommended"
+    if any(t["table_id"] == table_id for t in availability.get("available_tables", [])):
+        return "free", "Available"
+    return "unavailable", "Unavailable"
+
+
+def map_table_art(table, status, chosen):
+    """Small seating diagram rendered as the native button's background."""
+    palette = {
+        "free": ("#e1eddf", "#65916f", "#a6be9e"),
+        "recommended": ("#f1ddc0", "#ad8054", "#c9a57b"),
+        "unavailable": ("#f2ddda", "#b17c73", "#c59a92"),
+        "small": ("#ebe8e0", "#b0aea2", "#c7c4b9"),
+        "unchecked": ("#ebe8e0", "#b0aea2", "#c7c4b9"),
+    }
+    fill, edge, chair = ("#90b39b", "#d9eddb", "#dcebdc") if chosen else palette[status]
+    seats = int(table["seats"])
+    parts = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 92">']
+    for i in range(seats):
+        a = 360 * i / seats
+        parts.append(f'<rect x="43" y="5" width="14" height="13" rx="3" fill="{chair}" stroke="{edge}" stroke-width="0.8" transform="rotate({a:.2f} 50 46)"/>')
+    parts.append(f'<circle cx="50" cy="46" r="26" fill="{fill}" stroke="{edge}" stroke-width="1.7"/>')
+    parts.append(f'<circle cx="50" cy="46" r="22" fill="none" stroke="{edge}" stroke-opacity="0.32" stroke-width="0.8"/>')
+    parts.append(f'<text x="50" y="50.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#213a2d">T{int(table["table_id"]):02d}</text></svg>')
+    return base64.b64encode(''.join(parts).encode()).decode()
+
+
+def reset_map_selection():
+    """Changing any search filter requires an explicit fresh table choice."""
+    st.session_state.reservation_map_selected = None
+    st.session_state.rv_booking_receipt = None
+    st.session_state.rv_booking_error = None
+
+
+def select_map_table(table_id):
+    current = st.session_state.get("reservation_map_selected")
+    st.session_state.reservation_map_selected = None if current == table_id else table_id
+    st.session_state.rv_booking_receipt = None
+    st.session_state.rv_booking_error = None
+
+
+def render_reservation_room(location, tables, availability, guests, selected):
+    """One native clickable surface per table, including its chair diagram."""
+    room_key = re.sub(r"[^a-z0-9]+", "_", location.lower()).strip("_")
+    with st.container(border=True, key=f"reservation_room_{room_key}"):
+        count_free = sum(map_availability(t, availability, guests)[0] in ("free", "recommended") for t in tables)
+        st.markdown(f'<div class="rv-room-heading"><div><div class="rv-room-title">{escape(location.title())}</div>'
+                    f'<div class="rv-room-meta">{len(tables)} {"table" if len(tables)==1 else "tables"} · '
+                    f'{sum(int(t["seats"]) for t in tables)} seats</div></div><span class="rv-room-count">{count_free} available</span></div>', unsafe_allow_html=True)
+        count = min(3, len(tables))
+        for offset in range(0, len(tables), count):
+            with st.container(key=f"reservation_room_row_{room_key}_{offset}"):
+                for col, table in zip(st.columns(count, gap="small"), tables[offset:offset+count]):
+                    with col:
+                        table_id = int(table["table_id"])
+                        status, label = map_availability(table, availability, guests)
+                        enabled = status in ("free", "recommended")
+                        chosen = enabled and selected == table_id
+                        state = "selected" if chosen else status
+                        key = f"rv_tile_{state}_{table_id}"
+                        art = map_table_art(table, status, chosen)
+                        with st.container(key=key):
+                            # CSS only contains validated integer IDs and internally generated SVG bytes.
+                            st.markdown(f'<style>.st-key-{key} button {{background-image:url("data:image/svg+xml;base64,{art}")!important;}}</style>', unsafe_allow_html=True)
+                            display = "Selected · tap to clear" if chosen else label
+                            st.button(f'**T{table_id:02d} · {table["seats"]} seats**  \n{display}',
+                                      key=f"rv_select_{table_id}", type="secondary", disabled=not enabled,
+                                      help=f"Table {table_id}, {location}, {table['seats']} seats, {display}",
+                                      on_click=select_map_table, args=(table_id,), use_container_width=True)
+
+
+def reservations_page():
+    st.title("Reserve a table")
+    st.caption("Choose your date, time and party size, then tap any available table to reserve it.")
+    today = datetime.now(PKT).date()
+    saved_date = st.session_state.get("rv_date")
+    if saved_date and not today <= saved_date <= today + timedelta(days=30):
+        st.session_state.rv_date = today + timedelta(days=1)
+        reset_map_selection()
+    with st.container(border=True, key="reservation_filters"):
+        d, t, g = st.columns([1.25, 1, 1], gap="medium")
+        booking_date = d.date_input("Date", value=today + timedelta(days=1), min_value=today,
+                                    max_value=today + timedelta(days=30), key="rv_date", on_change=reset_map_selection)
+        booking_time = t.time_input("Arrival time (PKT)", value=booking_clock(19, 0),
+                                    step=900, key="rv_time", on_change=reset_map_selection)
+        guests = g.number_input("Guests", min_value=1, max_value=10, value=4, step=1, key="rv_guests", on_change=reset_map_selection)
+    try:
+        inventory = reservation_inventory()
+        availability = check_table_availability(int(guests), booking_date, booking_time)
+    except Exception as exc:
+        print("Reservation map error:", type(exc).__name__)
+        st.error("The seating map could not be loaded. Please try again.")
+        return
+    if not inventory:
+        st.info("No tables are configured in the local seating inventory.")
+        return
+    valid = availability.get("status") in ("success", "unavailable")
+    available = availability.get("available_tables") or []
+    recommended = availability.get("recommended_table") or None
+    if not valid:
+        messages = {"past_time": "Choose a future arrival time.",
+                    "outside_demo_hours": "Choose a time that allows the full 90-minute booking before closing (last arrival 9:30 PM).",
+                    "too_far_in_advance": "Reservations are accepted up to 30 days ahead in this application.",
+                    "invalid_time": "Please select a valid date and arrival time."}
+        st.warning(messages.get(availability.get("status"), "Availability could not be checked. Try another date or time."))
+    elif not available:
+        st.warning("No table fits your party at this time. Please choose another time or date.")
+    else:
+        st.markdown(f'<div class="rv-availability-bar"><strong>{len(available)} available '
+                    f'{"table" if len(available)==1 else "tables"}</strong> · '
+                    f'{escape(display_time(availability["start_at"]))} · {int(guests)} guests</div>',
+                    unsafe_allow_html=True)
+    selected = st.session_state.get("reservation_map_selected")
+    available_ids = {t["table_id"] for t in available} if valid else set()
+    if selected not in available_ids:
+        selected = None
+        st.session_state.reservation_map_selected = None
+    receipt = st.session_state.get("rv_booking_receipt")
+    if receipt:
+        with st.container(key="rv_receipt_banner", border=False):
+            message, view = st.columns([3, 1], vertical_alignment="center")
+            message.markdown(f'<div class="rv-receipt-inline"><strong>Reservation saved</strong> · {escape(receipt["reservation_id"])}</div>', unsafe_allow_html=True)
+            view.button("View confirmation", key="rv_reopen_confirmation", icon=":material/receipt_long:",
+                        on_click=show_reservation_dialog, args=(receipt,), use_container_width=True)
+    if st.session_state.get("rv_booking_error"):
+        st.warning(st.session_state.rv_booking_error)
+
+    st.subheader("Seating map")
+    st.caption("Illustrative seating layout based on this application's stored table inventory. Not an official restaurant floor plan or live restaurant availability.")
+    st.markdown('<div class="rv-legend">'
+                '<span class="rv-free"><i></i>Available</span>'
+                '<span class="rv-recommended"><i></i>Recommended</span>'
+                '<span class="rv-selected"><i></i>Selected</span>'
+                '<span class="rv-unavailable"><i></i>Unavailable</span>'
+                '<span class="rv-small"><i></i>Too small</span>'
+                '<span class="rv-unchecked"><i></i>Not checked</span></div>', unsafe_allow_html=True)
+    groups = {}
+    for table in inventory:
+        groups.setdefault(table["location"], []).append(table)
+    # Render actual stored zones; no fictional room assignments or table IDs.
+    with st.container(key="reservation_floorplan"):
+        main_zone, side_zones = st.columns([1.55, 1], gap="medium")
+        rooms = list(groups.items())
+        with main_zone:
+            render_reservation_room(*rooms[0], availability, int(guests), selected)
+        with side_zones:
+            for room in rooms[1:]:
+                render_reservation_room(*room, availability, int(guests), selected)
+    with st.container(border=True, key="reservation_selected_details"):
+        if selected is None:
+            st.markdown("**Select your table**")
+            st.caption("Tap an available table on the map. Your choice and booking form will appear here.")
+            return
+        table = next(t for t in inventory if t["table_id"] == selected)
+        st.markdown(f'<div class="rv-selected-heading"><div><div class="rv-room-meta">Your selected table</div>'
+                    f'<div class="rv-selected-title">Table T{int(selected):02d} · {escape(str(table["location"]).title())}</div></div>'
+                    '<span class="rv-picked-pill">Selected</span></div>', unsafe_allow_html=True)
+        slot_summary = [("Guests", int(guests)), ("Capacity", f'{table["seats"]} seats'),
+                        ("Arrival", display_time(availability["start_at"])),
+                        ("End time", display_time(availability["end_at"])),
+                        ("Booking fee", money(availability.get("booking_fee_pkr", 0)))]
+        st.markdown(order_table(slot_summary), unsafe_allow_html=False)
+        if st.session_state.pending_action:
+            st.info("Confirm or discard your previous assistant action before making a new reservation.")
+            return
+        # This form is an explicit confirmation of the exact selected table; it
+        # bypasses unnecessary model calls but uses the same transaction-safe tool.
+        with st.form("rv_booking_form", border=False, clear_on_submit=False):
+            st.markdown("**Your details**")
+            name_col, phone_col = st.columns(2, gap="medium")
+            name = name_col.text_input("Full name", key="rv_customer_name", max_chars=120)
+            phone = phone_col.text_input("Phone number", key="rv_customer_phone", max_chars=40)
+            st.caption("Confirm the selected table, guest count and time. This booking is stored in the application only.")
+            submit = st.form_submit_button(f"Confirm booking · T{int(selected):02d}", type="primary", use_container_width=True)
+        if submit:
+            if not name.strip() or not phone.strip():
+                st.error("Please enter your name and phone number.")
+                return
+            payload = {"customer_name": name.strip(), "phone": phone.strip(), "guests": int(guests),
+                       "booking_date": booking_date, "booking_time": booking_time}
+            try:
+                result = book_table(payload, expected_table_id=int(selected), confirmed=True)
+            except Exception as exc:
+                print("Map booking error:", type(exc).__name__)
+                st.error("The booking could not be verified. Check your reservation status before trying again.")
+                return
+            if result.get("status") == "confirmed":
+                try:
+                    result = verify_saved_reservation(result)
+                except Exception as exc:
+                    print("Reservation database readback error:", type(exc).__name__)
+                    st.session_state.reservation_map_selected = None
+                    st.session_state.rv_booking_error = ("The save could not be verified in the admin database. "
+                        f"Check reference {result.get('reservation_id', '—')} with the administrator before trying again.")
+                    st.rerun()
+                    return
+                st.session_state.reservation_dialog_receipt = result
+                st.session_state.last_receipt = {k: v for k, v in result.items() if k != "note"}
+                st.session_state.rv_booking_receipt = result
+                st.session_state.rv_booking_error = None
+                st.session_state.reservation_map_selected = None
+                st.rerun()
+            elif result.get("status") in ("availability_changed", "unavailable", "past_time", "outside_demo_hours"):
+                st.session_state.reservation_map_selected = None
+                st.session_state.rv_booking_error = "This table or time is no longer available. Please choose another table or time. Nothing was saved."
+                st.rerun()
+            else:
+                st.error("Please check your contact details and booking information. Nothing was saved.")
 
 
 def contact_page():
@@ -1738,7 +2104,16 @@ TRANSITIONS = {
 def admin_rows(section):
     table, key = ADMIN_TABLES[section]
     with database.get_connection() as conn:
-        rows = conn.execute(f"SELECT * FROM {table} ORDER BY rowid DESC").fetchall()
+        if section == "Reservations":
+            rows = conn.execute("""
+                SELECT r.reservation_id, r.status, r.table_id, t.location AS seating_area,
+                       t.seats AS table_capacity, r.guests, r.customer_name, r.phone,
+                       r.start_at, r.end_at, r.created_at, r.cancelled_at
+                FROM reservations r LEFT JOIN restaurant_tables t ON t.table_id=r.table_id
+                ORDER BY r.rowid DESC
+            """).fetchall()
+        else:
+            rows = conn.execute(f"SELECT * FROM {table} ORDER BY rowid DESC").fetchall()
     return [dict(x) for x in rows]
 
 
@@ -1805,14 +2180,22 @@ def dashboard_section(section, rows):
         st.info("No records yet.")
         return
     statuses = sorted({r["status"] for r in rows})
-    chosen = st.selectbox("Filter status", ["All statuses"] + statuses, key=f"{section}_filter")
+    filter_key = f"{section}_filter"
+    options = ["All statuses"] + statuses
+    if st.session_state.get(filter_key) not in options:
+        st.session_state[filter_key] = "All statuses"
+    chosen = st.selectbox("Filter status", options, key=filter_key)
     visible = [r for r in rows if chosen == "All statuses" or r["status"] == chosen]
+    st.caption(f"Showing {len(visible)} of {len(rows)} records · newest first")
     render_admin_table(visible, section)
     table, key = ADMIN_TABLES[section]
     if not visible:
         return
     ids = [r[key] for r in visible]
-    reference = st.selectbox("Select reference", ids, key=f"{section}_id")
+    reference_key = f"{section}_id"
+    if st.session_state.get(reference_key) not in ids:
+        st.session_state[reference_key] = ids[0]
+    reference = st.selectbox("Select reference", ids, key=reference_key)
     row = next(r for r in visible if r[key] == reference)
     targets = TRANSITIONS[section].get(row["status"], [])
     if section == "Orders":
@@ -1991,6 +2374,29 @@ def admin_page():
     flash = st.session_state.pop("admin_flash", None)
     if flash:
         st.success(flash)
+    live_admin_records()
+    record_management()
+    with st.expander("Database information"):
+        st.caption("This admin dashboard reads the local SQLite database of the current running application. Localhost and cloud deployments have separate storage.")
+        st.code(str(database.DB_PATH.resolve()), language=None)
+
+
+
+def reset_admin_filters():
+    for section in ADMIN_TABLES:
+        st.session_state[f"{section}_filter"] = "All statuses"
+        st.session_state.pop(f"{section}_id", None)
+
+
+@st.fragment(run_every=10)
+def live_admin_records():
+    """Refresh committed rows for an active, authenticated admin session."""
+    if not st.session_state.get("admin_authenticated") or st.query_params.get("admin") != "1":
+        return
+    stamp, refresh = st.columns([3, 1], vertical_alignment="center")
+    stamp.caption("Last updated: " + datetime.now(PKT).strftime("%I:%M:%S %p") + " PKT · refreshes every 10 seconds")
+    refresh.button("Refresh records", key="admin_refresh_live", icon=":material/refresh:",
+                   on_click=reset_admin_filters, use_container_width=True)
     rows = {section: admin_rows(section) for section in ADMIN_TABLES}
     with st.container(key="admin_summary"):
         c1, c2, c3, c4 = st.columns(4)
@@ -1999,7 +2405,6 @@ def admin_page():
         c3.metric("Open complaints", sum(x["status"] != "resolved" for x in rows["Complaints"]))
         c4.metric("Delivered order value", money(sum(x["total_pkr"] for x in rows["Orders"]
                                                     if x["status"] == "delivered")))
-    record_management()
     tabs = st.tabs(list(ADMIN_TABLES))
     for tab, section in zip(tabs, ADMIN_TABLES):
         with tab:
@@ -2035,12 +2440,19 @@ def main():
 
     # Returning to the customer route ends any administrator session.
     st.session_state.admin_authenticated = False
-    if st.session_state.page not in ("Home", "Menu", "Contact"):
+    if st.session_state.page not in ("Home", "Menu", "Reservations", "Contact"):
         st.session_state.page = "Home"
     top_navigation()
+    # Render the modal at the start of the customer view. Keep the receipt in
+    # session state until Done or dismissal, rather than consuming it on rerun.
+    booking_dialog = st.session_state.get("reservation_dialog_receipt")
+    if booking_dialog:
+        reservation_confirmation_dialog(booking_dialog)
     page = st.session_state.page
     if page == "Menu":
         menu_page()
+    elif page == "Reservations":
+        reservations_page()
     elif page == "Contact":
         contact_page()
     else:
