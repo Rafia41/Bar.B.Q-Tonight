@@ -1,0 +1,2 @@
+https://dinetonight-ai-app.streamlit.app/?admin=1
+https://dinetonight-ai-app.streamlit.app/
