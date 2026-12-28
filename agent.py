@@ -2,6 +2,7 @@
 
 import os
 import re
+import unicodedata
 from datetime import date, datetime, time
 from threading import Lock
 from pathlib import Path
@@ -40,7 +41,7 @@ CONFIRMATION_LOCK = Lock()  # Keep concurrent tool prompts from mixing in CLI.
 
 # ------------------ CUSTOMER LANGUAGE ------------------
 LANGUAGES = ("english", "roman_urdu", "urdu")
-_URDU_SCRIPT = re.compile(r"[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff]")
+_URDU_SCRIPT = re.compile(r"[\u0600-\u06ff\u0750-\u077f\u0870-\u08ff\ufb50-\ufdff\ufe70-\ufeff\U00010ec0-\U00010eff\U0001ee00-\U0001eeff]")
 _ROMAN_WORDS = set("""
 aap ap apke apki apka apko aapke aapki aapka aapko apnay apne aapne apkay
 mujhe mujhy muje mujhay mjhe mujhay men mein mai main may mere meri mera
@@ -76,7 +77,7 @@ book reserve cancel track order complaint dessert menu table food
 def detect_customer_language(message: str, previous: str = "english") -> str:
     """Detect the latest meaningful language; keep it for IDs, names and numbers."""
     previous = previous if previous in LANGUAGES else "english"
-    raw = str(message or "").strip()
+    raw = unicodedata.normalize("NFKC", str(message or "")).strip()
     # Respect explicit language switches, including those written in Roman Urdu.
     lower = raw.casefold()
     for pattern, language in (
@@ -128,10 +129,37 @@ def response_matches_language(text: str, language: str) -> bool:
         return not _URDU_SCRIPT.search(text) and detect_customer_language(text, "english") == "english"
     return bool(_URDU_SCRIPT.search(text))
 
-def enforce_response_language(text: str, language: str, model_name: str) -> str:
+def language_fail_safe(language: str, prompt: str = "") -> str:
+    """Safe non-model response when the language check cannot be satisfied."""
+    words = " ".join(re.findall(r"[a-z]+", str(prompt).casefold()))
+    if language == "roman_urdu" and re.fullmatch(
+        r"(?:please )?(?:mujhe|mujhy|muje|mujhay|mjhe|main|mai|mein) "
+        r"(?:food |khana |kuch )?order (?:karna|krna|karni|krni) (?:hai|hay|he|hao|chahta hun|chahti hun)", words):
+        return ("Ji bilkul! Aap kaun se food items order karna chahti hain?\n\n"
+                "1. Dish ka naam\n2. Quantity\n3. Delivery area\n\n"
+                "Ye details share karein, phir main menu se prices check karke total bata dungi.")
+    return localized_reply(language,
+        "I couldn't prepare the response in English right now. Please try again.",
+        "Maazrat, abhi jawab Roman Urdu mein tayyar nahi ho saka. Dobara koshish karein.",
+        "معذرت، ابھی اردو میں جواب تیار نہیں ہو سکا۔ دوبارہ کوشش کریں۔")
+
+
+def safe_customer_display(text: str, language: str, prompt: str = "") -> str:
+    """Final deterministic UI guard, no model call and no database operation."""
+    if language in ("roman_urdu", "english") and _URDU_SCRIPT.search(
+            unicodedata.normalize("NFKC", str(text))):
+        return language_fail_safe(language, prompt)
+    return str(text)
+
+
+def enforce_response_language(text: str, language: str, model_name: str, prompt: str = "") -> str:
     """One optional text-only rewrite: never repeat transactional tools or invent facts."""
     if response_matches_language(text, language):
-        return text
+        return safe_customer_display(text, language, prompt)
+    # This narrow opening reply needs no translation request or extra tokens.
+    local = language_fail_safe(language, prompt)
+    if language == "roman_urdu" and local.startswith("Ji bilkul!"):
+        return local
     try:
         translator = Agent(
             f"groq:{model_name}",
@@ -147,10 +175,7 @@ def enforce_response_language(text: str, language: str, model_name: str) -> str:
     except Exception as error:
         print("Customer language rewrite unavailable:", type(error).__name__)
     # A wrong-script response is not displayed if the optional rewrite fails.
-    return localized_reply(language,
-        "I couldn't prepare the response in English right now. Please try again.",
-        "Maazrat, abhi jawab Roman Urdu mein tayyar nahi ho saka. Dobara koshish karein.",
-        "معذرت، ابھی اردو میں جواب تیار نہیں ہو سکا۔ دوبارہ کوشش کریں۔")
+    return language_fail_safe(language, prompt)
 
 
 def search_knowledge_base(query: str) -> dict:
@@ -546,7 +571,7 @@ latest action receipt as context, not as a new request.
 """
 
 
-def build_web_agent():
+def build_web_agent(language: str = "english"):
     """Create a per-turn agent and a private, in-memory pending action holder.
 
     These registered write tools never write to SQLite. Streamlit controls
@@ -666,7 +691,8 @@ def build_web_agent():
     for fn in web_tools:
         fn.__name__ = fn.__name__.removeprefix("web_")
     return Agent(f"groq:{MODEL_NAME}", tools=web_tools,
-                 instructions=WEB_INSTRUCTIONS), holder
+                 instructions=WEB_INSTRUCTIONS + "\n\nMANDATORY RESPONSE LANGUAGE FOR THIS TURN:\n"
+                 + customer_language_instruction(language)), holder
 
 
 def execute_web_action(pending: dict) -> dict:
@@ -725,7 +751,7 @@ def main():
                     f"Response language: {customer_language_instruction(language)}\nCustomer message: {question}")
             result = agent.run_sync(turn, message_history=history)
             history = result.all_messages()
-            print("\nBar.B.Q Tonight:", enforce_response_language(str(result.output), language, MODEL_NAME))
+            print("\nBar.B.Q Tonight:", enforce_response_language(str(result.output), language, MODEL_NAME, question))
         except Exception as error:
             print("\nAgent Error:", type(error).__name__)
             print("Check API keys, model configuration, database and connectivity.")

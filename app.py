@@ -31,7 +31,7 @@ import database
 from tools import PKT, check_table_availability, book_table
 from agent import (build_web_agent, execute_web_action, customer_text,
                    normalize_reference, detect_customer_language, customer_language_instruction,
-                   localized_reply, enforce_response_language)
+                   localized_reply, enforce_response_language, safe_customer_display)
 
 NOTICE = ("Independent academic project. Orders, reservations and complaints "
           "are stored locally and are not sent to the restaurant. Published "
@@ -1200,11 +1200,15 @@ def display_time(value):
         return str(value or "—")
 
 
-def append_message(role, text, activity=None, order_receipt=False):
+def append_message(role, text, activity=None, order_receipt=False, response_language=None, source_prompt=""):
     # Tool names remain available internally, never in the customer chat.
+    if role == "assistant" and response_language:
+        text = safe_customer_display(text, response_language, source_prompt)
     st.session_state.chat.append({"role": role, "text": text,
                                   "activity": activity or [],
-                                  "order_receipt": order_receipt})
+                                  "order_receipt": order_receipt,
+                                  "response_language": response_language,
+                                  "source_prompt": source_prompt if response_language else ""})
 
 
 def clear_chat():
@@ -1223,8 +1227,22 @@ def render_message(message, index):
     # Avoid nested st.chat_message sizing: added padding used to clip long lists.
     role = "assistant" if message["role"] == "assistant" else "user"
     suffix = "_order_receipt" if message.get("order_receipt") else ""
+    text = message["text"]
+    if role == "assistant" and not message.get("order_receipt"):
+        # Old in-memory chat messages may predate this version. Recover the
+        # language from the preceding user turn; never relabel earlier turns
+        # based on the most recent language selection.
+        language = message.get("response_language")
+        prompt = message.get("source_prompt", "")
+        if not language:
+            language = "english"
+            for previous in st.session_state.chat[:index]:
+                if previous.get("role") == "user":
+                    prompt = previous.get("text", "")
+                    language = detect_customer_language(prompt, language)
+        text = safe_customer_display(text, language, prompt)
     with st.container(key=f"{role}_message_{index}{suffix}"):
-        st.markdown(message["text"], unsafe_allow_html=False)
+        st.markdown(text, unsafe_allow_html=False)
 
 
 def queue_prompt(prompt):
@@ -1333,7 +1351,7 @@ def run_customer_turn(prompt, append_user=True):
         for model_index, model_name in enumerate(chosen_models):
             for attempt in range(MAX_RATE_RETRIES + 1):
                 try:
-                    web_agent, holder = build_web_agent()
+                    web_agent, holder = build_web_agent(language)
                     now = datetime.now(PKT).isoformat(timespec="minutes")
                     context = f"Application context: current Pakistan time is {now}."
                     if st.session_state.last_receipt:
@@ -1352,10 +1370,10 @@ def run_customer_turn(prompt, append_user=True):
                                    "Neeche di gayi tafseel check karein. Agar sab theek hai to Confirm karein.",
                                    "نیچے دی گئی تفصیلات دیکھیں۔ اگر سب درست ہے تو تصدیق کریں۔")
                     else:
-                        text = enforce_response_language(text, language, model_name)
+                        text = enforce_response_language(text, language, model_name, prompt)
                     st.session_state.history = result.all_messages()
                     st.session_state.pending_action = holder["pending"]
-                    append_message("assistant", text, activity)
+                    append_message("assistant", text, activity, response_language=language, source_prompt=prompt)
                     return
                 except Exception as exc:
                     # Each model attempt uses a fresh holder and never commits database writes.
