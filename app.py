@@ -572,6 +572,300 @@ p {line-height:1.75;}
 .admin-table-scroll .admin-data-table td.admin-long-cell {
  max-width:360px;min-width:200px;white-space:normal;overflow-wrap:anywhere;
 }
+
+/* BEGIN BBQ RESPONSIVE MOBILE OVERRIDES */
+@media (max-width: 767px) {
+  /* Uniform page margins and a full-width, two-column navigation. */
+  .block-container {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 16px 14px 110px !important;
+    box-sizing: border-box !important;
+  }
+  .st-key-site_nav {
+    width: 100% !important;
+    padding: 12px !important;
+    border-radius: 18px !important;
+    margin-bottom: 12px !important;
+    box-sizing: border-box !important;
+  }
+  .st-key-site_nav [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .site-brand-wrap) {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-rows: minmax(60px, auto) repeat(2, minmax(42px, auto)) !important;
+    column-gap: 8px !important;
+    row-gap: 10px !important;
+    align-items: stretch !important;
+    width: 100% !important;
+  }
+  .st-key-site_nav [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    flex: none !important;
+    box-sizing: border-box !important;
+  }
+  .st-key-site_nav [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:first-child {
+    grid-column: 1 / -1 !important;
+    min-height: 60px !important;
+    padding-bottom: 8px !important;
+    margin: 0 !important;
+    align-self: stretch !important;
+  }
+  .st-key-site_nav .site-brand-wrap {
+    height: auto !important;
+    min-height: 48px !important;
+    box-sizing: border-box !important;
+    top: 0 !important;
+    position: static !important;
+    gap: 10px !important;
+    padding: 3px 1px 5px !important;
+    margin: 0 !important;
+  }
+  .st-key-site_nav [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:first-child [data-testid="stMarkdownContainer"] {
+    min-height: 48px !important;
+    padding: 0 !important;
+  }
+  .st-key-site_nav .site-monogram {
+    width: 39px !important;
+    height: 39px !important;
+    flex-basis: 39px !important;
+  }
+  .st-key-site_nav .site-brand {
+    font-size: clamp(1rem, 4.5vw, 1.24rem) !important;
+    line-height: 1.3 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  .st-key-site_nav .site-sub {
+    font-size: .66rem !important;
+    line-height: 1.4 !important;
+    margin-top: 2px !important;
+    white-space: normal !important;
+  }
+  .st-key-site_nav [data-testid="stVerticalBlock"] {
+    gap: 0 !important;
+    min-width: 0 !important;
+  }
+  .st-key-site_nav button {
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 42px !important;
+    height: auto !important;
+    padding: 7px 6px !important;
+    gap: 5px !important;
+    justify-content: center !important;
+    white-space: normal !important;
+  }
+  .st-key-site_nav button [data-testid="stMarkdownContainer"],
+  .st-key-site_nav button p {
+    font-size: 12px !important;
+    line-height: 1.35 !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    margin: 0 !important;
+    min-width: 0 !important;
+  }
+  .st-key-site_nav button [data-testid="stIconMaterial"] {
+    font-size: 17px !important;
+    flex-shrink: 0 !important;
+  }
+
+  /* Compact hero, with its picture/video below the copy and controls. */
+  [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .hero-copy) {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 14px !important;
+    align-items: stretch !important;
+  }
+  [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .hero-copy) > [data-testid="stColumn"] {
+    min-width: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: 1 1 auto !important;
+  }
+  .hero-copy {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .hero-copy .overline {
+    font-size: .68rem !important;
+    line-height: 1.55 !important;
+    letter-spacing: .11em !important;
+    margin: 0 0 10px !important;
+  }
+  .hero-copy h1 {
+    font-size: clamp(1.95rem, 8vw, 2.75rem) !important;
+    line-height: 1.12 !important;
+    margin: 0 0 12px !important;
+    padding: 0 !important;
+    letter-spacing: -.045em !important;
+  }
+  .hero-copy p {
+    font-size: .94rem !important;
+    line-height: 1.65 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  :is([data-testid="stImage"], [data-testid="stVideo"], video, img) {
+    max-width: 100% !important;
+    box-sizing: border-box;
+  }
+  [data-testid="stImage"] img { border-radius: 12px !important; }
+
+  /* Give mobile controls room instead of clipping button labels. */
+  .st-key-featured [data-testid="stHorizontalBlock"],
+  .st-key-home_services [data-testid="stHorizontalBlock"] {
+    flex-wrap: wrap !important;
+    gap: 12px !important;
+  }
+  .st-key-featured [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+  .st-key-home_services [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+    min-width: 0 !important;
+    width: 100% !important;
+    flex: 1 1 100% !important;
+  }
+  .st-key-featured .home-dish-meta { gap: 5px !important; }
+
+  /* Leave room for Streamlit's hosted-app controls and mobile safe areas. */
+  .st-key-chat_launcher {
+    right: max(14px, env(safe-area-inset-right)) !important;
+    bottom: calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+    width: 56px !important;
+    height: 56px !important;
+  }
+  .st-key-chat_launcher button {
+    width: 56px !important;
+    height: 56px !important;
+    min-width: 56px !important;
+    min-height: 56px !important;
+  }
+
+  /* A fitted chat panel with independent, scrollable conversation content. */
+  .st-key-floating_chat {
+    position: fixed !important;
+    left: max(8px, env(safe-area-inset-left)) !important;
+    right: max(8px, env(safe-area-inset-right)) !important;
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px)) !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: calc(100vh - 88px) !important;
+    max-height: calc(100dvh - 88px - env(safe-area-inset-bottom, 0px)) !important;
+    overflow-y: auto !important;
+    box-sizing: border-box !important;
+    padding: 9px !important;
+    border-radius: 17px !important;
+    gap: 7px !important;
+  }
+  .st-key-floating_chat [data-testid="stVerticalBlock"] { gap: 7px !important; }
+  .st-key-assistant_header {
+    padding: 9px 8px !important;
+    min-width: 0 !important;
+    border-radius: 12px !important;
+  }
+  .st-key-assistant_header [data-testid="stHorizontalBlock"] {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) 35px 35px !important;
+    gap: 6px !important;
+    align-items: center !important;
+  }
+  .st-key-assistant_header [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    flex: none !important;
+  }
+  .st-key-assistant_header button {
+    width: 35px !important;
+    height: 35px !important;
+    min-width: 35px !important;
+    min-height: 35px !important;
+  }
+  .concierge-brand {
+    position: static !important;
+    top: 0 !important;
+    min-height: 35px !important;
+    height: auto !important;
+    gap: 7px !important;
+  }
+  .concierge-monogram {
+    width: 32px !important;
+    height: 32px !important;
+    flex-basis: 32px !important;
+    font-size: 11px !important;
+  }
+  .concierge-title { font-size: 13px !important; line-height: 1.3 !important; }
+  .concierge-subtitle { font-size: 10px !important; margin-top: 2px !important; }
+  .st-key-assistant_body {
+    height: clamp(135px, calc(100vh - 238px), 440px) !important;
+    height: clamp(135px, calc(100dvh - 238px - env(safe-area-inset-bottom, 0px)), 440px) !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding: 6px !important;
+    overscroll-behavior: contain;
+  }
+  .st-key-assistant_body [class*="st-key-assistant_message_"] {
+    width: calc(100% - 32px) !important;
+    max-width: calc(100% - 32px) !important;
+    margin-left: 32px !important;
+  }
+  .st-key-assistant_body [class*="st-key-user_message_"] {
+    max-width: calc(100% - 32px) !important;
+    margin-right: 32px !important;
+  }
+  .st-key-assistant_body [class*="_message_"]::before {
+    width: 26px !important;
+    height: 26px !important;
+    font-size: 9px !important;
+  }
+  .st-key-assistant_body [class*="st-key-assistant_message_"]::before { left: -31px !important; }
+  .st-key-assistant_body [class*="st-key-user_message_"]::before { right: -31px !important; }
+  .st-key-assistant_body [class*="_message_"] [data-testid="stMarkdownContainer"] {
+    padding: 9px 10px !important;
+  }
+  .st-key-assistant_body [class*="_message_"] [data-testid="stMarkdownContainer"] table {
+    display: table !important;
+    table-layout: fixed !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  .st-key-assistant_body [class*="_message_"] [data-testid="stMarkdownContainer"] :is(td, th) {
+    padding: 6px !important;
+    font-size: 12px !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+  .st-key-assistant_shortcuts [data-testid="stHorizontalBlock"] {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+  .st-key-assistant_shortcuts [data-testid="stColumn"] {
+    min-width: 0 !important;
+    width: 100% !important;
+    flex: none !important;
+  }
+  .st-key-assistant_shortcuts button {
+    min-height: 39px !important;
+    height: auto !important;
+    padding: 5px 6px !important;
+    white-space: normal !important;
+  }
+  .st-key-assistant_shortcuts button p { white-space: normal !important; font-size: 11px !important; }
+  .st-key-assistant_composer [data-testid="stChatInput"] textarea {
+    font-size: 16px !important;
+  }
+}
+@media (max-width: 360px) {
+  .block-container { padding-left: 11px !important; padding-right: 11px !important; }
+  .st-key-site_nav { padding: 10px !important; }
+  .st-key-site_nav button p { font-size: 11.5px !important; }
+  .hero-copy h1 { font-size: 1.95rem !important; }
+}
+/* END BBQ RESPONSIVE MOBILE OVERRIDES */
 </style>
 """, unsafe_allow_html=True)
 
