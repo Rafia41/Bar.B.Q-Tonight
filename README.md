@@ -1,291 +1,154 @@
-# Bar.B.Q Tonight — Restaurant AI Agent
+# Bar.B.Q Tonight — AI Restaurant Assistant
 
-An AI-powered restaurant assistant built with **Pydantic AI, Groq, Pinecone, SQLite, and Streamlit**. The application uses published menu and branch information from Bar.B.Q Tonight, Clifton, Karachi, and provides an interactive restaurant experience with food ordering, table reservations, and customer complaint management.
+**Good food. Great evenings. Smarter service.**
 
-Developed by **Rafia Najam** as a Generative AI course project.
+A restaurant website with an AI assistant that helps customers explore food, place orders, reserve tables, and get customer support — all in one place.
 
-> **Project notice:** This is an independent academic project, not an official Bar.B.Q Tonight service. Orders, bookings, and complaints are recorded in the application's own database and are not transmitted to the restaurant. Published restaurant information and simulated business rules are kept separate.
+[![Try the Live Website](https://img.shields.io/badge/Try%20the%20Live%20Website-253D31?style=for-the-badge&logo=streamlit&logoColor=white)](https://dinetonight-ai-app.streamlit.app/)
 
-## Features
+**[Visit the live website](https://dinetonight-ai-app.streamlit.app/)**
 
-- **AI restaurant assistant:** Conversational support in English, Urdu, and Roman Urdu, powered by Groq and Pydantic AI.
-- **Knowledge-grounded answers:** Pinecone RAG retrieves relevant published restaurant information with source references.
-- **Interactive menu:** 112 menu records, dish illustrations, category filters, individual dish selection, and order shortcuts.
-- **Order management:** Calculate totals, review and confirm an order, track its status, and request eligible cancellations.
-- **Table reservations:** Check table availability, review booking details, confirm, track, and cancel reservations.
-- **Complaint management:** Validate eligibility, review and register complaints, prevent duplicate complaints, and track their status.
-- **Professional interface:** Poppins typography, a looping cooking video, a floating assistant, automatic conversation scrolling, and structured confirmation tables.
-- **Admin dashboard:** Password-protected access to orders, reservations, complaints, and allowed status updates; the admin link is not shown in customer navigation.
-- **Short reference IDs:** Eight-character random suffixes for new ORD, RES, and CMP references, with database uniqueness checks.
-- **Reliability:** Input validation, explicit confirmation before record changes, transactional database writes, and configurable Groq retry/fallback behavior.
+> Developed by **Rafia Najam** as a Generative AI course project inspired by Bar.B.Q Tonight, Clifton, Karachi.
 
-## Technology Stack
+---
 
-| Component | Technology |
+## What is this project?
+
+Imagine visiting a restaurant website and being able to talk to a digital restaurant assistant, just as you would talk to a staff member.
+
+You can ask what food is available, find prices, choose what to order, reserve your preferred table, and get help if something goes wrong with your order.
+
+The assistant does not simply answer questions. It can also perform actions, such as saving an order or checking whether a table is available, after you confirm your details.
+
+## Why was this project created?
+
+Restaurant customers often need to call or message staff to ask about menu items, prices, table availability, or order updates.
+
+This project demonstrates how artificial intelligence can make those tasks easier for both customers and restaurant staff:
+
+- Customers can get assistance without navigating several different systems.
+- Restaurant staff can see requests in one organized dashboard.
+- Routine questions and tasks can be handled through a single conversation.
+
+## What can customers do?
+
+| Feature | What it means for you |
 |---|---|
-| Agent framework | Pydantic AI |
-| Large language model | Groq (`openai/gpt-oss-20b` by default) |
-| Retrieval / vector database | Pinecone Documents API |
-| Integrated embedding model | `multilingual-e5-large` |
-| Transaction database | SQLite |
-| Validation | Pydantic |
-| Frontend | Streamlit, HTML, CSS |
-| Deployment | Streamlit Community Cloud |
+| **Explore the menu** | Browse 112 menu entries with food pictures and prices. |
+| **Talk to the AI assistant** | Ask questions in English, Urdu, or Roman Urdu. |
+| **Order food** | Choose dishes, review the estimated bill, and confirm a demo order. |
+| **Track an order** | Use your order reference to check its current status. |
+| **Reserve a table** | Choose a date, time, number of guests, and available table from a visual seating map. |
+| **Manage reservations** | Review, track, or request cancellation of a booking. |
+| **Get customer support** | Register an eligible complaint and track its progress. |
 
-## Architecture
+The website is designed for both mobile and desktop users.
+
+## How does it work?
+
+A customer asks a question or makes a request. The AI understands the request, checks the appropriate information, and responds. If the customer wants to create or change a record, the application first asks for confirmation.
 
 ```mermaid
 flowchart TD
-    U[Customer] --> UI[Streamlit website and assistant]
-    UI --> A[Pydantic AI agent]
-    A <--> G[Groq LLM]
-    A --> R[Knowledge retrieval]
-    R --> P[(Pinecone knowledge base)]
-    A --> T[Restaurant tools]
-    T --> S[(SQLite database)]
-    T --> C[Review and confirmation card]
-    C -->|Customer confirms| W[Validated database action]
-    W --> S
-    M[Password-protected admin dashboard] --> S
+    A[Customer asks a question or makes a request] --> B[AI understands the request]
+    B --> C{What does the customer need?}
+    C -->|Information| D[Find menu or restaurant details]
+    C -->|Action| E[Check availability or calculate details]
+    E --> F[Customer reviews and confirms]
+    F --> G[Save the record]
+    D --> H[Show the answer]
+    G --> H
+    G --> I[Update the admin dashboard]
 ```
 
-The agent interprets the customer's request and routes it to the appropriate tool. Restaurant facts are retrieved from Pinecone, while menu prices and transaction operations use SQLite. Actions that change records are prepared for review and committed only after explicit customer confirmation.
+### Example: Reserving a table
 
-## Agent Tools
+1. A customer opens the website and selects **Reserve a table**.
+2. They choose a date, arrival time, and number of guests.
+3. The seating map shows which tables are available in the project's Indoor, Family Hall, and Private Room areas.
+4. The customer selects their preferred table and reviews their details.
+5. After confirmation, the application saves the reservation and displays a thank-you message with a unique reservation reference.
+6. The reservation is visible in the restaurant's demo admin dashboard.
 
-The project provides **13 tools**.
+### Example: Ordering food through the assistant
 
-| # | Tool | Purpose |
-|---|---|---|
-| 1 | `search_knowledge_base` | Retrieve relevant published restaurant facts and sources. |
-| 2 | `search_menu` | Search menu items by dish, category, or price. |
-| 3 | `calculate_order_total` | Calculate the subtotal, local delivery fee, and total. |
-| 4 | `place_order` | Prepare and save an order after confirmation. |
-| 5 | `get_order_status` | Look up an existing order by reference. |
-| 6 | `cancel_order` | Cancel an eligible order after confirmation. |
-| 7 | `check_table_availability` | Find a suitable table for a requested date and time. |
-| 8 | `book_table` | Prepare and save a reservation after confirmation. |
-| 9 | `get_reservation_status` | Track a reservation by reference. |
-| 10 | `cancel_reservation` | Cancel an eligible reservation after confirmation. |
-| 11 | `check_complaint_eligibility` | Validate whether an order is eligible for a complaint. |
-| 12 | `submit_complaint` | Save a complaint for local manager review after confirmation. |
-| 13 | `get_complaint_status` | Retrieve a complaint's description and current status. |
+A customer can type:
 
-## Project Structure
+> I would like to order two Chicken Tikkas.
 
-```text
-DineTonight-AI/
-├── app.py                    # Streamlit website, assistant and admin dashboard
-├── agent.py                  # Pydantic AI agent and tool routing
-├── tools.py                  # Restaurant operations and reference generation
-├── database.py               # SQLite schema, seed data and connections
-├── models.py                 # Pydantic input validation
-├── rag.py                    # Pinecone knowledge retrieval
-├── ingest.py                 # Knowledge-base indexing and ingestion
-├── evaluate.py               # Offline and optional live evaluation
-├── requirements.txt          # Python dependencies
-├── README.md
-├── .gitignore
-└── data/
-    ├── menu.json             # Published Clifton menu snapshot
-    ├── restaurant_info.json  # Branch facts and source URLs
-    ├── restaurant_kb.json    # RAG documents
-    ├── demo_policies.json    # Simulated business rules
-    └── restaurant.db        # Generated locally; do not commit
-```
+The assistant can help find the dish, ask for the information needed to complete the order, calculate the estimated cost, and present a review. After the customer confirms, the demo order is saved and a reference is generated for tracking.
 
-The food illustrations and cooking video are bundled in `app.py`, so a separate media folder is not required.
+## What makes this AI assistant different?
 
-## Getting Started
+A regular chatbot mainly provides answers. This assistant combines three abilities:
 
-### 1. Clone the repository
+- **Finding information:** It searches stored restaurant knowledge instead of relying entirely on the AI model's memory.
+- **Understanding requests:** It recognizes what the customer wants, whether that is information, an order, a booking, or support.
+- **Taking action:** It uses dedicated functions to check information and save confirmed requests in the application's database.
 
-```bash
-git clone https://github.com/Rafia41/DineTonight-AI.git
-cd DineTonight-AI
-```
+This approach is known as an **AI agent with Retrieval-Augmented Generation (RAG) and tool calling**.
 
-### 2. Create a virtual environment
+## Restaurant Admin Dashboard
 
-Python 3.12 is recommended because the project was developed using it.
+The password-protected dashboard helps the administrator manage restaurant operations from one place.
 
-**Windows PowerShell:**
+The administrator can:
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-```
+- View incoming orders and update their statuses.
+- Review confirmed reservations, including the selected table and seating area.
+- Monitor customer complaints and their progress.
+- View summary statistics and refresh the latest records.
 
-**macOS / Linux:**
+The dashboard is designed to refresh its records automatically every 10 seconds.
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-```
+## Technology behind the project
 
-Use the project's tested dependency versions. The Pinecone SDK must support the Documents API, and Streamlit must support the authenticated dashboard and current video/chat widgets.
+You do not need to understand programming to use the website. Here is what each technology does in simple terms:
 
-### 3. Configure environment variables
+| Technology | Its role |
+|---|---|
+| **Python** | Runs the instructions and connects the different parts of the project. |
+| **Streamlit** | Builds and displays the website. |
+| **Groq** | Provides the AI model that understands customer questions. |
+| **Pydantic AI** | Helps the assistant select the right action or tool. |
+| **Pinecone** | Finds relevant information from the restaurant knowledge base. |
+| **SQLite** | Stores menu data, demo orders, reservations, and complaints. |
+| **Streamlit Community Cloud** | Hosts the website so people can access it online. |
+| **GitHub** | Stores the project's source code. |
 
-Create a local `.env` file in the project root. Replace the placeholder values with your own credentials.
+## Try it yourself
 
-```dotenv
-GROQ_API_KEY=your_groq_api_key
-PINECONE_API_KEY=your_pinecone_api_key
-GROQ_MODEL=openai/gpt-oss-20b
-PINECONE_INDEX_NAME=dinetonight-kb
-PINECONE_NAMESPACE=restaurant-knowledge
-ADMIN_PASSWORD=choose_a_strong_private_password
-# GROQ_FALLBACK_MODEL=your_optional_supported_groq_model
-```
+Open the **[live website](https://dinetonight-ai-app.streamlit.app/)** and try asking:
 
-Use the index name and namespace where your knowledge base is actually stored. The existing defaults are shown above; they do not need to change when the website's branding changes.
+- What BBQ platters are available?
+- Show me all desserts.
+- I want to order food.
+- Reserve a table for four guests.
+- How can I track my order?
 
-### 4. Initialize the database
+## For developers
 
-```bash
-python database.py
-```
+The source code is available in the [GitHub repository](https://github.com/Rafia41/DineTonight-AI).
 
-The database is created from the provided menu and simulated policy JSON files. The Streamlit app also initializes its database on startup.
+To run locally, clone the repository, create a Python 3.12 virtual environment, install the requirements (including a Pinecone SDK compatible with the Documents API), and configure a local `.env` with your own Groq API key, Pinecone API key, and admin password. Use the configured Pinecone index and namespace, and run `python ingest.py` if the knowledge base needs to be populated.
 
-### 5. Prepare Pinecone RAG
-
-Run this once if the knowledge base has not already been indexed:
-
-```bash
-python ingest.py
-```
-
-Test retrieval:
-
-```bash
-python rag.py
-```
-
-Example question: **What is the price of Chicken Tikka?**
-
-Use the existing document index configured with embedded `chunk_text`, or let the ingestion script create it if absent.
-
-### 6. Run the application
+Start the app:
 
 ```bash
 streamlit run app.py
 ```
 
-Open **https://dinetonight-ai-app.streamlit.app/** in your browser.
+Keep credentials and customer records private. Never commit them to GitHub.
 
-For the terminal-based assistant instead:
+## Important note
 
-```bash
-python agent.py
-```
+This is an **independent academic demonstration**, not an official Bar.B.Q Tonight service.
 
-## Example Customer Requests
+The menu information is based on a published Clifton menu snapshot. Food pictures are AI-generated illustrations, and the seating map represents simulated table inventory. Orders, reservations, and complaints are saved only within the application; no real restaurant transactions or payments take place.
 
-- What is the price of Chicken Tikka?
-- Show me grilled dishes under PKR 2,000.
-- I would like to order two Chicken Tikkas for delivery in Clifton.
-- Reserve a table for four guests tomorrow at 7 PM.
-- Track my order using its ORD reference.
-- I would like to register a complaint about my order.
-
-References are generated dynamically, for example `ORD-K7M4P2X9`, `RES-B5N8K2P4`, and `CMP-F8K3P7N2`. These examples are not actual stored records.
-
-## Admin Dashboard
-
-Open:
-
-```text
-https://dinetonight-ai-app.streamlit.app/?admin=1
-```
-
-Enter the password configured in `ADMIN_PASSWORD`.
-
-The dashboard provides record filters, order details, booking and complaint views, permitted status transitions, and explicitly confirmed record cleanup with a local database backup. Signing out returns to the customer website. The separate URL is not a security credential: the password is still required.
-
-## Testing & Evaluation
-
-Run the offline tests without calling Groq or Pinecone:
-
-```bash
-python evaluate.py
-```
-
-Run the optional 13 live agent tests:
-
-```bash
-python evaluate.py --live
-```
-
-To retry a particular test:
-
-```bash
-python evaluate.py --live --test test_03 --pause 20
-```
-
-Each evaluation uses a temporary SQLite database, so it does not write to the application's active customer database. Live tests require valid API credentials and use API quota.
-
-## Deploy on Streamlit Community Cloud
-
-1. Push the source code, requirements file, and reference JSON files to GitHub.
-2. Sign in to [Streamlit Community Cloud](https://share.streamlit.io/).
-3. Create an app using the repository, your deployed branch (usually `main`), and entry point `app.py`.
-4. Select Python 3.12 in Advanced settings.
-5. Set the root-level secrets below using your own values:
-
-```toml
-GROQ_API_KEY = "your_groq_api_key"
-PINECONE_API_KEY = "your_pinecone_api_key"
-GROQ_MODEL = "openai/gpt-oss-20b"
-PINECONE_INDEX_NAME = "dinetonight-kb"
-PINECONE_NAMESPACE = "restaurant-knowledge"
-ADMIN_PASSWORD = "your_strong_private_password"
-# GROQ_FALLBACK_MODEL = "your_optional_supported_groq_model"
-```
-
-6. Save the settings and deploy. Add `?admin=1` to your deployed app URL to reach the admin login screen.
-
-For later updates:
-
-```bash
-git add app.py agent.py tools.py
-git commit -m "Update restaurant assistant"
-git push origin main
-```
-
-Your existing Community Cloud app monitors its connected branch for changes. See the [official deployment guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy).
-
-## Data Sources and Credits
-
-The stored Clifton menu snapshot and knowledge base were collected on **26 December 2026**. The dataset contains **112 menu records** and **125 knowledge-base documents**, including simulated-rule records and collection limitations.
-
-- [Bar.B.Q Tonight official website](https://www.barbq-tonight.com/)
-- [Official menu](https://www.barbq-tonight.com/menu)
-- [Clifton menu, page 1](https://www.barbq-tonight.com/menu/Clifton1.webp)
-- [Clifton menu, page 2](https://www.barbq-tonight.com/menu/Clifton2.webp)
-- [Official branches](https://www.barbq-tonight.com/branches)
-- [Illustrative cooking footage by Nazim Zafri](https://www.pexels.com/video/charcoal-grilling-skewered-meat-barbecues-in-a-street-3135953/) and [Samar Layek](https://www.pexels.com/video/sizzling-grilled-chicken-skewers-over-coals-35594346/), used under the [Pexels license](https://www.pexels.com/license/).
-
-Dish photographs are AI-generated illustrations, and the cooking footage is illustrative stock footage, not official restaurant photography or recordings. Published menu prices exclude applicable SST; live availability, actual fees, and unverified policies are not guaranteed.
-
-## Security & Limitations
-
-- Never commit `.env`, `.streamlit/secrets.toml`, SQLite databases or backups, API keys, or real customer records.
-- Use dummy customer details for assignment testing. The shared-password admin login is designed for an academic prototype, not production-grade identity and access management.
-- SQLite files on Community Cloud are not guaranteed to persist across restarts or redeployments. A hosted database such as PostgreSQL is recommended for durable production storage.
-- Groq and Pinecone requests are subject to their respective service availability and usage limits.
-- No real orders, restaurant reservations, payments, refunds, or complaint notifications are sent by this application.
-
-## Future Improvements
-
-- Persistent cloud database and role-based authentication.
-- Restaurant-authorized ordering and booking integrations.
-- Production monitoring, rate limiting, and stronger customer authorization for record access.
-- Verified live menu availability and additional branches.
+Local database records may be lost if the cloud application restarts or is redeployed. Connecting a permanent cloud database is a possible future improvement.
 
 ---
 
-**Rafia Najam** — Generative AI Project
+**Developed by Rafia Najam**  
+Generative AI Course Project · [GitHub Profile](https://github.com/Rafia41)
