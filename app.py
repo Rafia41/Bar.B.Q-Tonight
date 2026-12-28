@@ -1,6 +1,10 @@
 """Bar.B.Q Tonight — Streamlit customer assistant and local admin dashboard."""
 import base64
 import hmac
+import hashlib
+import secrets
+import threading
+import tempfile
 import json
 import os
 import math
@@ -14,6 +18,7 @@ from datetime import datetime, timedelta, time as booking_clock
 from pathlib import Path
 
 import streamlit as st
+from streamlit.components.v1 import declare_component
 from dotenv import load_dotenv
 
 st.set_page_config(page_title="Bar.B.Q Tonight", page_icon=":material/restaurant:", layout="wide",
@@ -2119,7 +2124,7 @@ def admin_rows(section):
 
 def admin_update(section, reference, expected, target):
     """Only admin UI calls this function. Whitelist all table names/transitions."""
-    if not st.session_state.get("admin_authenticated"):
+    if not admin_session_valid():
         return "Please sign in as administrator."
     if target not in TRANSITIONS[section].get(expected, []):
         return "This status change is not allowed."
@@ -2252,7 +2257,7 @@ def reset_counts(conn, scope):
 
 
 def admin_reset_records(scope, confirmation, expected_counts):
-    if not st.session_state.get("admin_authenticated"):
+    if not admin_session_valid():
         raise PermissionError("Administrator sign-in required.")
     if scope not in ("test", "all") or confirmation != ("RESET ALL" if scope == "all" else "RESET"):
         raise ValueError("Incorrect confirmation phrase.")
@@ -2322,9 +2327,171 @@ def record_management():
                     print("Admin record reset error:", type(exc).__name__)
 
 
+# Admin authentication survives a browser reload without putting credentials or
+# authentication tokens in a URL. Only an opaque, revocable token is stored in
+# this browser tab. The server remains the sole authority for admin access.
+ADMIN_SESSION_SECONDS = 8 * 60 * 60
+
+_ADMIN_STORAGE_HTML = """<!doctype html>
+<html><head><meta charset="utf-8"></head><body style="margin:0">
+<script>
+(() => {
+  const storageKey = "bbq_tonight_admin_session_v1";
+  const origin = window.location.origin;
+  let lastRequest = null;
+  const send = (type, extra = {}) => window.parent.postMessage(
+    {isStreamlitMessage: true, type, ...extra}, origin);
+  window.addEventListener("message", (event) => {
+    if (event.source !== window.parent || event.origin !== origin ||
+        event.data?.type !== "streamlit:render") return;
+    const {action, request, token} = event.data.args || {};
+    if (!request || request === lastRequest) return;
+    lastRequest = request;
+    let result = {request, ok: true, token: ""};
+    try {
+      if (action === "read") {
+        result.token = sessionStorage.getItem(storageKey) || "";
+      } else if (action === "write") {
+        sessionStorage.setItem(storageKey, token);
+        result.ok = sessionStorage.getItem(storageKey) === token;
+      } else if (action === "clear") {
+        sessionStorage.removeItem(storageKey);
+      } else { result.ok = false; }
+    } catch (_) { result.ok = false; }
+    send("streamlit:setComponentValue", {value: result, dataType: "json"});
+    send("streamlit:setFrameHeight", {height: 0});
+  });
+  send("streamlit:componentReady", {apiVersion: 1});
+  send("streamlit:setFrameHeight", {height: 0});
+})();
+</script></body></html>"""
+
+
+@st.cache_resource(show_spinner=False)
+def _admin_storage_directory():
+    # Keep the existing single-file deployment: Streamlit serves this small,
+    # locally generated component from its own origin, not a third-party CDN.
+    directory = tempfile.TemporaryDirectory(prefix="bbq-admin-storage-")
+    Path(directory.name, "index.html").write_text(_ADMIN_STORAGE_HTML, encoding="utf-8")
+    return directory
+
+
+def _admin_browser_storage(action, request, token=""):
+    component = declare_component("bbq_admin_session", path=_admin_storage_directory().name)
+    return component(action=action, request=request, token=token,
+                     key="bbq_admin_storage", default=None)
+
+
+@st.cache_resource(show_spinner=False)
+def _admin_session_registry():
+    # Process-wide, thread-safe registry; deliberately not persisted to SQLite
+    # or sent to the browser. A server restart invalidates all old tokens.
+    return threading.RLock(), {}, secrets.token_bytes(32)
+
+
+def _admin_password_tag(password, secret):
+    return hmac.new(secret, password.encode("utf-8"), hashlib.sha256).digest()
+
+
+def _admin_token_key(token):
+    return hashlib.sha256(token.encode("ascii")).digest()
+
+
+def _admin_new_session(password):
+    token = secrets.token_urlsafe(32)
+    lock, sessions, secret = _admin_session_registry()
+    now = time.monotonic()
+    with lock:
+        for key, (expires, _) in list(sessions.items()):
+            if expires <= now:
+                sessions.pop(key, None)
+        sessions[_admin_token_key(token)] = (
+            now + ADMIN_SESSION_SECONDS, _admin_password_tag(password, secret))
+    return token
+
+
+def _admin_token_valid(token):
+    if not isinstance(token, str) or re.fullmatch(r"[A-Za-z0-9_-]{43}", token) is None:
+        return False
+    password = os.getenv("ADMIN_PASSWORD", "")
+    if not password:
+        return False
+    lock, sessions, secret = _admin_session_registry()
+    key = _admin_token_key(token)
+    with lock:
+        record = sessions.get(key)
+        if record is None:
+            return False
+        expires, password_tag = record
+        if expires <= time.monotonic() or not hmac.compare_digest(
+                password_tag, _admin_password_tag(password, secret)):
+            sessions.pop(key, None)
+            return False
+        return True
+
+
+def _admin_revoke_token(token):
+    if not isinstance(token, str) or re.fullmatch(r"[A-Za-z0-9_-]{43}", token) is None:
+        return
+    lock, sessions, _ = _admin_session_registry()
+    with lock:
+        sessions.pop(_admin_token_key(token), None)
+
+
+def admin_session_valid():
+    valid = (st.query_params.get("admin") == "1" and
+             _admin_token_valid(st.session_state.get("admin_token")))
+    st.session_state.admin_authenticated = bool(valid)
+    return bool(valid)
+
+
+def _admin_sync_browser():
+    """Restore a token on reload or finish a browser write/clear handshake."""
+    state = st.session_state
+    pending = state.get("admin_storage_pending")
+    if pending:
+        result = _admin_browser_storage(pending["action"], pending["request"],
+                                        pending.get("token", ""))
+        if not isinstance(result, dict) or result.get("request") != pending["request"]:
+            st.caption("Signing out…" if pending["action"] == "clear" else "Signing in…")
+            # If the browser blocks the component, never trap the admin.
+            if pending["action"] == "clear":
+                st.button("Return to website", key="admin_skip_clear", on_click=exit_admin)
+            elif st.button("Continue without remembered login", key="admin_skip_write"):
+                state.pop("admin_storage_pending", None)
+                state["admin_storage_checked"] = True
+                st.rerun()
+            return False
+        state.pop("admin_storage_pending", None)
+        state["admin_storage_checked"] = True
+        if pending["action"] == "clear":
+            exit_admin()
+            st.rerun()
+            return False
+        if not result.get("ok"):
+            st.warning("Browser storage is unavailable. Sign-in works until this page is reloaded.")
+        return True
+    if not state.get("admin_storage_checked"):
+        result = _admin_browser_storage("read", "restore")
+        if not isinstance(result, dict) or result.get("request") != "restore":
+            st.caption("Checking your admin session…")
+            if st.button("Use password instead", key="admin_skip_restore"):
+                state["admin_storage_checked"] = True
+                st.rerun()
+            return False
+        state["admin_storage_checked"] = True
+        token = result.get("token")
+        if result.get("ok") and _admin_token_valid(token):
+            state["admin_token"] = token
+    return True
+
+
 def exit_admin():
     """End the admin session and return to the customer-facing URL."""
+    _admin_revoke_token(st.session_state.pop("admin_token", None))
     st.session_state.admin_authenticated = False
+    st.session_state.pop("admin_storage_pending", None)
+    st.session_state.pop("admin_storage_checked", None)
     st.session_state.page = "Home"
     if "admin" in st.query_params:
         del st.query_params["admin"]
@@ -2344,7 +2511,10 @@ def admin_page():
         st.button("Back to website", key="admin_back_unconfigured",
                   icon=":material/arrow_back:", on_click=exit_admin)
         return
-    if not st.session_state.admin_authenticated:
+    if not _admin_sync_browser():
+        return
+    if not admin_session_valid():
+        st.session_state.pop("admin_token", None)
         st.title("Restaurant operations")
         st.caption("Administrator access only")
         with st.form("admin_login", clear_on_submit=True):
@@ -2352,7 +2522,11 @@ def admin_page():
             login = st.form_submit_button("Sign in", type="primary")
         if login:
             if hmac.compare_digest(entered.encode("utf-8"), password.encode("utf-8")):
+                token = _admin_new_session(password)
+                st.session_state.admin_token = token
                 st.session_state.admin_authenticated = True
+                st.session_state["admin_storage_pending"] = {
+                    "action": "write", "request": secrets.token_hex(16), "token": token}
                 st.rerun()
             else:
                 st.error("Incorrect password.")
@@ -2369,7 +2543,12 @@ def admin_page():
             unsafe_allow_html=True,
         )
         if right.button("Sign out", key="admin_signout", icon=":material/logout:", use_container_width=True):
-            exit_admin()
+            # Revoke immediately on the server, even if the browser cannot
+            # acknowledge clearing its storage.
+            _admin_revoke_token(st.session_state.pop("admin_token", None))
+            st.session_state.admin_authenticated = False
+            st.session_state["admin_storage_pending"] = {
+                "action": "clear", "request": secrets.token_hex(16)}
             st.rerun()
     flash = st.session_state.pop("admin_flash", None)
     if flash:
@@ -2391,7 +2570,9 @@ def reset_admin_filters():
 @st.fragment(run_every=10)
 def live_admin_records():
     """Refresh committed rows for an active, authenticated admin session."""
-    if not st.session_state.get("admin_authenticated") or st.query_params.get("admin") != "1":
+    if not admin_session_valid():
+        # Expired/revoked sessions must not continue refreshing private data.
+        st.rerun(scope="app")
         return
     stamp, refresh = st.columns([3, 1], vertical_alignment="center")
     stamp.caption("Last updated: " + datetime.now(PKT).strftime("%I:%M:%S %p") + " PKT · refreshes every 10 seconds")
@@ -2438,7 +2619,8 @@ def main():
         st.markdown(f'<div class="footer-note">{NOTICE}</div>', unsafe_allow_html=True)
         return
 
-    # Returning to the customer route ends any administrator session.
+    # A public page never exposes admin data. Explicit sign-out revokes tokens;
+    # manually changing the URL in the same tab can return to an unexpired session.
     st.session_state.admin_authenticated = False
     if st.session_state.page not in ("Home", "Menu", "Reservations", "Contact"):
         st.session_state.page = "Home"
