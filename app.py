@@ -31,7 +31,8 @@ import database
 import confirmation_tickets as tickets
 from tools import PKT, check_table_availability, book_table
 from agent import (build_web_agent, execute_web_action, customer_text,
-                   normalize_reference)
+                   normalize_reference, detect_customer_language, customer_language_instruction,
+                   localized_reply, enforce_response_language)
 
 NOTICE = ("Independent academic project. Orders, reservations and complaints "
           "are stored locally and are not sent to the restaurant. Published "
@@ -1191,7 +1192,7 @@ def initialize_state():
         "last_receipt": None, "admin_authenticated": False,
         "queued_prompt": None, "queued_retry": False, "retry_prompt": None,
         "chat_open": False, "page": "Home", "launcher_greeted": False,
-        "ticket_records": {},
+        "ticket_records": {}, "customer_language": "english",
     }
     for key, value in defaults.items():
         if key not in st.session_state:
@@ -1219,6 +1220,7 @@ def append_message(role, text, activity=None, order_receipt=False):
 def clear_chat():
     st.session_state.chat = []
     st.session_state.history = []
+    st.session_state.customer_language = "english"
     st.session_state.pending_action = None
     st.session_state.last_receipt = None
     st.session_state.queued_prompt = None
@@ -1331,8 +1333,12 @@ def run_customer_turn(prompt, append_user=True):
     if append_user:
         append_message("user", prompt)
     st.session_state.retry_prompt = None
+    language = detect_customer_language(prompt, st.session_state.get("customer_language", "english"))
+    st.session_state.customer_language = language
+    def say(english, roman, urdu):
+        return localized_reply(language, english, roman, urdu)
     thinking = st.empty()
-    show_thinking(thinking, "Bar.B.Q Tonight is preparing a response…")
+    show_thinking(thinking, say("Bar.B.Q Tonight is preparing a response…", "Bar.B.Q Tonight jawab tayyar kar raha hai…", "Bar.B.Q Tonight جواب تیار کر رہا ہے…"))
     waited = 0.0
     primary = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b").strip()
     fallback = os.getenv("GROQ_FALLBACK_MODEL", "").strip()
@@ -1349,7 +1355,7 @@ def run_customer_turn(prompt, append_user=True):
                         context += "\nLatest completed application action: " + json.dumps(
                             st.session_state.last_receipt, ensure_ascii=False
                         )
-                    turn = f"{context}\nCustomer message: {prompt}"
+                    turn = f"{context}\nResponse language: {customer_language_instruction(language)}\nCustomer message: {prompt}"
                     # Pydantic AI supports a per-run model override; tools and history stay intact.
                     result = web_agent.run_sync(turn, message_history=st.session_state.history,
                                                 model=f"groq:{model_name}")
@@ -1357,7 +1363,11 @@ def run_customer_turn(prompt, append_user=True):
                     activity = [p.tool_name for p in parts if getattr(p, "part_kind", None) == "tool-call"]
                     text = customer_text(str(result.output))
                     if holder["pending"]:
-                        text = "Please review the details below and confirm if everything is correct."
+                        text = say("Please review the details below and confirm if everything is correct.",
+                                   "Neeche di gayi tafseel check karein. Agar sab theek hai to Confirm karein.",
+                                   "نیچے دی گئی تفصیلات دیکھیں۔ اگر سب درست ہے تو تصدیق کریں۔")
+                    else:
+                        text = enforce_response_language(text, language, model_name)
                     st.session_state.history = result.all_messages()
                     st.session_state.pending_action = holder["pending"]
                     append_message("assistant", text, activity)
@@ -1367,7 +1377,7 @@ def run_customer_turn(prompt, append_user=True):
                     st.session_state.pending_action = None
                     limited, retry_after, overflow, daily = rate_limit_info(exc)
                     if not limited:
-                        append_message("assistant", "I couldn't complete that request. Please check your connection and try again.")
+                        append_message("assistant", say("I couldn't complete that request. Please check your connection and try again.", 'Maazrat, request mukammal nahi ho saki. Connection check karke dobara koshish karein.', 'معذرت، درخواست مکمل نہیں ہو سکی۔ کنکشن چیک کر کے دوبارہ کوشش کریں۔'))
                         print("Bar.B.Q Tonight agent error:", type(exc).__name__)
                         return
                     delay = max(2.0, retry_after + 1.0) if retry_after is not None else 15.0 * (attempt + 1)
@@ -1385,11 +1395,11 @@ def run_customer_turn(prompt, append_user=True):
                         print("Bar.B.Q Tonight switching to configured fallback model:", chosen_models[model_index + 1])
                         break
                     if overflow:
-                        append_rate_notice("This request exceeds the AI model's token limit. Start a new conversation or shorten your request. No action was saved.")
+                        append_rate_notice(say("This request exceeds the AI model's token limit. Start a new conversation or shorten your request. No action was saved.", 'Request bohat lambi hai. Nayi chat shuru karein ya sawal chhota karein. Kuch save nahi hua.', 'درخواست بہت طویل ہے۔ نئی گفتگو شروع کریں یا سوال مختصر کریں۔ کچھ محفوظ نہیں ہوا۔'))
                     elif daily:
-                        append_rate_notice("The AI service has reached its daily usage limit. No action was submitted. Please retry after the quota resets.", prompt)
+                        append_rate_notice(say('The AI service has reached its daily usage limit. No action was submitted. Please retry after the quota resets.', 'AI service ki aaj ki limit poori ho gayi hai. Koi action submit nahi hua. Limit reset hone ke baad dobara koshish karein.', 'اے آئی سروس کی روزانہ حد پوری ہو گئی ہے۔ کوئی کارروائی جمع نہیں ہوئی۔ حد بحال ہونے پر دوبارہ کوشش کریں۔'), prompt)
                     else:
-                        append_rate_notice("The AI service has reached its usage limit. No action was submitted. Use Retry request after the limit resets.", prompt)
+                        append_rate_notice(say('The AI service has reached its usage limit. No action was submitted. Use Retry request after the limit resets.', 'AI service ki usage limit poori ho gayi hai. Koi action submit nahi hua. Limit reset hone ke baad Retry request dabayein.', 'اے آئی سروس کی حد پوری ہو گئی ہے۔ کوئی کارروائی جمع نہیں ہوئی۔ حد بحال ہونے پر دوبارہ کوشش کریں۔'), prompt)
                     return
     finally:
         thinking.empty()
@@ -1583,19 +1593,21 @@ def reservation_confirmation_dialog(reference):
             st.rerun()
 
 
-def action_receipt(kind, result):
+def action_receipt(kind, result, language="english"):
+    def say(english, roman, urdu):
+        return localized_reply(language, english, roman, urdu)
     status = result.get("status")
     if kind == "place_order" and status == "confirmed":
         rows = [("Order ID", result["order_id"]), ("Status", "Confirmed")]
         rows.extend(order_amount_rows(result))
         rows.append(("Payment", "Cash on delivery"))
-        return ("**Order saved successfully**\n\n" + order_table(rows) +
-                "\n\nYour record is saved in this application. It has not been sent to the restaurant.")
+        return (say('**Order saved successfully**', '**Aap ka order save ho gaya hai**', '**آپ کا آرڈر محفوظ ہو گیا ہے**') + "\n\n" + order_table(rows) +
+                "\n\n" + say('Your record is saved in this application. It has not been sent to the restaurant.', 'Aap ka record sirf is application mein save hua hai. Restaurant ko nahi bheja gaya.', 'آپ کا ریکارڈ صرف اس ایپ میں محفوظ ہوا ہے۔ اسے ریسٹورنٹ کو نہیں بھیجا گیا۔'))
     if kind == "book_table" and status == "confirmed":
         rows = [("Reservation ID", result["reservation_id"]), ("Status", "Confirmed")]
         rows.extend(reservation_rows(result))
-        return ("**Reservation saved successfully**\n\n" + order_table(rows) +
-                "\n\nYour reservation is stored locally; no restaurant table has been reserved.")
+        return (say('**Reservation saved successfully**', '**Aap ki reservation save ho gayi hai**', '**آپ کی ریزرویشن محفوظ ہو گئی ہے**') + "\n\n" + order_table(rows) +
+                "\n\n" + say('Your reservation is stored locally; no restaurant table has been reserved.', 'Aap ki reservation sirf is application mein save hui hai. Restaurant mein asal table book nahi hui.', 'آپ کی ریزرویشن صرف اس ایپ میں محفوظ ہوئی ہے۔ ریسٹورنٹ میں اصل میز بک نہیں ہوئی۔'))
     if kind == "submit_complaint" and status == "submitted":
         rows = [
             ("Complaint ID", result["complaint_id"]),
@@ -1608,18 +1620,20 @@ def action_receipt(kind, result):
             rows.append(("Registered", display_time(result["created_at"])))
         if result.get("manager_review_target_working_days") is not None:
             rows.append(("Review target", f"{result['manager_review_target_working_days']} working days"))
-        return ("**Complaint saved successfully**\n\n" + order_table(rows) +
-                "\n\nYour complaint is stored locally. No complaint was sent to the restaurant.")
+        return (say('**Complaint saved successfully**', '**Aap ki complaint save ho gayi hai**', '**آپ کی شکایت محفوظ ہو گئی ہے**') + "\n\n" + order_table(rows) +
+                "\n\n" + say('Your complaint is stored locally. No complaint was sent to the restaurant.', 'Aap ki complaint sirf is application mein save hui hai. Restaurant ko nahi bheji gayi.', 'آپ کی شکایت صرف اس ایپ میں محفوظ ہوئی ہے۔ اسے ریسٹورنٹ کو نہیں بھیجا گیا۔'))
     if status == "duplicate_complaint":
         rows = [
             ("Complaint ID", result["complaint_id"]),
             ("Status", result["complaint_status"].replace("_", " ").capitalize()),
         ]
-        return "**Complaint already recorded**\n\n" + order_table(rows)
+        return say('**Complaint already recorded**', '**Aap ki complaint pehle se save hai**', '**آپ کی شکایت پہلے سے محفوظ ہے**') + "\n\n" + order_table(rows)
     if status == "cancelled":
         reference = result.get("order_id") or result.get("reservation_id")
-        return f"**Cancellation saved**\n\nReference: `{reference}`\n\nThe local record has been cancelled."
-    return ("**Action not completed**\n\n" +
+        return (say("**Cancellation saved**", "**Cancellation save ho gayi hai**", "**منسوخی محفوظ ہو گئی ہے**")
+                + f"\n\nReference: `{reference}`\n\n"
+                + say("The local record has been cancelled.", "Is application mein record cancel ho gaya hai.", "اس ایپ میں ریکارڈ منسوخ ہو گیا ہے۔"))
+    return (say('**Action not completed**', '**Request mukammal nahi hui**', '**درخواست مکمل نہیں ہوئی**') + "\n\n" +
             customer_text(result.get("message") or status or "Please review the information and try again."))
 
 
@@ -1680,7 +1694,7 @@ def review_pending():
                     result = verify_saved_reservation(result)
                 st.session_state.last_receipt = {k:v for k,v in result.items()
                                                 if k not in ("note", "description", "items", "quote")}
-                append_message("assistant", action_receipt(kind, result), [kind],
+                append_message("assistant", action_receipt(kind, result, st.session_state.get("customer_language", "english")), [kind],
                                order_receipt=((kind in ("place_order", "book_table") and result.get("status") == "confirmed")
                                               or (kind == "submit_complaint" and result.get("status") in ("submitted", "duplicate_complaint"))))
                 if creates_ticket:
@@ -1692,15 +1706,15 @@ def review_pending():
                     except Exception as ticket_error:
                         print("Confirmation ticket error:", type(ticket_error).__name__)
                         if result.get("status") in ("confirmed", "submitted"):
-                            append_message("assistant", "Your record was saved. The downloadable ticket could not be prepared.")
+                            append_message("assistant", localized_reply(st.session_state.get("customer_language", "english"), 'Your record was saved. The downloadable ticket could not be prepared.', 'Aap ka record save ho gaya hai, lekin downloadable ticket tayyar nahi ho saka.', 'آپ کا ریکارڈ محفوظ ہو گیا ہے، لیکن ڈاؤن لوڈ ٹکٹ تیار نہیں ہو سکا۔'))
             except Exception as exc:
                 print("Local action error:", type(exc).__name__)
-                append_message("assistant", "The action could not be verified. Check its status before trying again.")
+                append_message("assistant", localized_reply(st.session_state.get("customer_language", "english"), 'The action could not be verified. Check its status before trying again.', 'Request verify nahi ho saki. Dobara koshish se pehle status check karein.', 'درخواست کی تصدیق نہیں ہو سکی۔ دوبارہ کوشش سے پہلے اس کا اسٹیٹس چیک کریں۔'))
             st.rerun()
         if right.button("Discard", use_container_width=True, key="discard_action"):
             st.session_state.pending_action = None
             st.session_state.last_receipt = {"status": "confirmation_declined", "action": kind}
-            append_message("assistant", "Action discarded. Nothing was saved.")
+            append_message("assistant", localized_reply(st.session_state.get("customer_language", "english"), 'Action discarded. Nothing was saved.', 'Request discard kar di gayi hai. Kuch save nahi hua.', 'درخواست ختم کر دی گئی ہے۔ کچھ محفوظ نہیں ہوا۔'))
             st.rerun()
 
 
