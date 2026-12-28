@@ -3,4 +3,3 @@ python-dotenv
 pydantic
 streamlit>=1.40
 pinecone
-reportlab>=4.2
