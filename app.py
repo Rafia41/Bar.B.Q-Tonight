@@ -28,6 +28,7 @@ st.set_option("client.toolbarMode", "minimal")
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
 import database
+import confirmation_tickets as tickets
 from tools import PKT, check_table_availability, book_table
 from agent import (build_web_agent, execute_web_action, customer_text,
                    normalize_reference)
@@ -1141,26 +1142,35 @@ button[title="Manage app" i] {
  .st-key-reservation_selected_details th,.st-key-reservation_selected_details td {padding:9px!important;font-size:12px!important;}
 }
 
-/* Reservation confirmation modal: restrained cream and deep-green receipt. */
+/* Minimal Poppins confirmation ticket, shared by orders, bookings and complaints. */
 [data-testid="stDialog"]:has(.st-key-reservation_thankyou) {z-index:2000!important;}
-[data-testid="stDialog"] [role="dialog"]:has(.st-key-reservation_thankyou) {background:#fffdf8!important;border:1px solid #e2ddcf!important;border-radius:22px!important;box-shadow:0 28px 100px #142c2360!important;width:min(520px,calc(100vw - 24px))!important;max-width:calc(100vw - 24px)!important;}
-.st-key-reservation_thankyou {gap:12px!important;font-family:'Poppins',Arial,sans-serif!important;}
-.rv-thankyou-icon {width:62px;height:62px;margin:2px auto 12px;background:#e5eee4;border:1px solid #c3d9c4;border-radius:50%;display:grid;place-items:center;}
-.rv-thankyou-icon span {width:23px;height:12px;border-left:3px solid #385e43;border-bottom:3px solid #385e43;transform:rotate(-45deg) translateY(-2px);display:block;}
-.rv-thankyou-title {font:600 22px/1.35 'Poppins',Arial,sans-serif;color:#253d31;text-align:center;}
-.rv-thankyou-subtitle {font:400 13px/1.6 'Poppins',Arial,sans-serif;color:#64695f;text-align:center;margin:7px 0 19px;}
+[data-testid="stDialog"] [role="dialog"]:has(.st-key-reservation_thankyou) {background:#fffdf8!important;border:1px solid #e2ddcf!important;border-radius:20px!important;box-shadow:0 24px 90px #142c2340!important;width:min(490px,calc(100vw - 24px))!important;max-width:calc(100vw - 24px)!important;}
+.st-key-reservation_thankyou {gap:10px!important;font-family:'Poppins',Arial,sans-serif!important;}
+.rv-confirmation-content {font-family:'Poppins',Arial,sans-serif;color:#253d31;padding:2px 1px 4px;}
+.rv-ticket-brand {border-top:3px solid #253d31;padding-top:12px;margin-bottom:19px;}
+.rv-ticket-name {font-size:17px;line-height:1.4;font-weight:700;letter-spacing:-.035em;}
+.rv-ticket-location {font-size:11px;color:#68776d;margin-top:1px;}
+.rv-thankyou-title {font:700 clamp(20px,4vw,25px)/1.35 'Poppins',Arial,sans-serif;color:#253d31;letter-spacing:-.035em;margin-bottom:7px;}
+.rv-ticket-reference {background:#f2f5ef;border:1px solid #e3e9df;border-radius:10px;padding:10px 13px;margin:16px 0 8px;}
+.rv-ticket-reference-label {font-size:10px;letter-spacing:.08em;color:#68776d;text-transform:uppercase;}
+.rv-ticket-reference-id {font-size:19px;font-weight:700;line-height:1.4;overflow-wrap:anywhere;margin-top:2px;}
 .st-key-reservation_thankyou .rv-confirmation-table {width:100%!important;border:0!important;border-collapse:collapse!important;margin:0!important;table-layout:fixed!important;background:transparent!important;}
-.st-key-reservation_thankyou .rv-confirmation-table tbody tr {background:transparent!important;border:0!important;border-bottom:1px solid #e9e5db!important;}
-.st-key-reservation_thankyou .rv-confirmation-table th,.st-key-reservation_thankyou .rv-confirmation-table td {width:50%;border:0!important;background:transparent!important;font:400 12px/1.5 'Poppins',Arial,sans-serif!important;text-align:left!important;vertical-align:middle!important;padding:9px 5px!important;color:#283b30!important;overflow-wrap:anywhere;}
-.st-key-reservation_thankyou .rv-confirmation-table tr:first-child td {font-weight:600!important;}
-.rv-confirmed-pill {display:inline-block;background:#e0eee0;border-radius:999px;color:#306343;font:600 11px/1.4 'Poppins',Arial,sans-serif;padding:4px 9px;}
-.rv-confirmation-footnote {font:400 10.5px/1.6 'Poppins',Arial,sans-serif;color:#797c70;margin:13px 0 0!important;}
-.st-key-reservation_thankyou button {background:#253d31!important;color:white!important;border-color:#253d31!important;border-radius:10px!important;min-height:43px!important;}
+.st-key-reservation_thankyou .rv-confirmation-table tbody tr {background:transparent!important;border:0!important;border-bottom:1px solid #ebe9e2!important;}
+.st-key-reservation_thankyou .rv-confirmation-table th,.st-key-reservation_thankyou .rv-confirmation-table td {border:0!important;background:transparent!important;font:400 12px/1.6 'Poppins',Arial,sans-serif!important;text-align:left!important;vertical-align:top!important;padding:8px 0!important;color:#253d31!important;overflow-wrap:anywhere;}
+.st-key-reservation_thankyou .rv-confirmation-table th {width:40%!important;color:#68776d!important;padding-right:9px!important;}
+.st-key-reservation_thankyou .rv-confirmation-table td {width:60%!important;}
+.st-key-reservation_thankyou .rv-confirmation-table tr.rv-ticket-total th,.st-key-reservation_thankyou .rv-confirmation-table tr.rv-ticket-total td {font-weight:700!important;color:#253d31!important;}
+.rv-confirmed-pill {display:inline-block;background:#e5eee6;border-radius:999px;color:#315a3e;font:600 11px/1.4 'Poppins',Arial,sans-serif;padding:4px 10px;}
+.rv-confirmed-pill.rv-pending-pill {background:#f6ead6;color:#80591f;}
+.rv-confirmation-footnote {font:400 10.5px/1.6 'Poppins',Arial,sans-serif;color:#68776d;margin:13px 0 0!important;}
+.st-key-reservation_thankyou button {background:#253d31!important;color:white!important;border-color:#253d31!important;border-radius:10px!important;min-height:42px!important;}
 .st-key-reservation_thankyou button p {color:white!important;font-weight:600!important;}
+.st-key-reservation_thankyou [data-testid="stDownloadButton"] button {background:transparent!important;border:1px solid #c7d1c8!important;color:#253d31!important;}
+.st-key-reservation_thankyou [data-testid="stDownloadButton"] button p,.st-key-reservation_thankyou [data-testid="stDownloadButton"] button span {color:#253d31!important;}
 .st-key-rv_receipt_banner {background:#e8efe7;border:1px solid #c9d8c9;border-radius:12px;padding:10px 14px!important;}
 .rv-receipt-inline {font-size:13px;color:#253d31;line-height:1.6;}
 .st-key-rv_receipt_banner button {font-size:12px!important;min-height:36px!important;}
-@media(max-width:520px){.rv-thankyou-title{font-size:20px;}.st-key-reservation_thankyou .rv-confirmation-table td,.st-key-reservation_thankyou .rv-confirmation-table th{padding:7px 3px!important;font-size:11px!important;}.rv-thankyou-icon{width:52px;height:52px;}.rv-thankyou-subtitle{margin-bottom:13px;}}
+@media(max-width:520px){.rv-thankyou-title{font-size:21px;}.st-key-reservation_thankyou .rv-confirmation-table td,.st-key-reservation_thankyou .rv-confirmation-table th{padding-top:7px!important;padding-bottom:7px!important;font-size:11px!important;}}
 
 </style>
 """, unsafe_allow_html=True)
@@ -1181,6 +1191,7 @@ def initialize_state():
         "last_receipt": None, "admin_authenticated": False,
         "queued_prompt": None, "queued_retry": False, "retry_prompt": None,
         "chat_open": False, "page": "Home", "launcher_greeted": False,
+        "ticket_records": {},
     }
     for key, value in defaults.items():
         if key not in st.session_state:
@@ -1222,6 +1233,11 @@ def render_message(message, index):
     suffix = "_order_receipt" if message.get("order_receipt") else ""
     with st.container(key=f"{role}_message_{index}{suffix}"):
         st.markdown(message["text"], unsafe_allow_html=False)
+    ref = message.get("ticket_reference")
+    if ref and ref in st.session_state.get("ticket_records", {}):
+        st.button("View confirmation ticket", key=f"view_ticket_{index}_{ref}",
+                  icon=":material/receipt_long:", use_container_width=True,
+                  on_click=open_ticket, args=(ref,))
 
 
 def queue_prompt(prompt):
@@ -1446,42 +1462,122 @@ def verify_saved_reservation(result):
             "created_at": row["created_at"], "booking_fee_pkr": result.get("booking_fee_pkr", 0)}
 
 
+def ticket_preferences(key, default_phone="", use_booking_phone=False):
+    """Collect delivery details outside the AI conversation and transaction payload."""
+    st.markdown("**Confirmation ticket**")
+    choice = st.selectbox("Receive your ticket via", tickets.CHOICES, key=key+"_method")
+    # These inputs remain visible inside booking forms because a form's widgets
+    # do not trigger a rerun until submit. Only selected channels are validated.
+    email = st.text_input("Email (if selected)", max_chars=254, key=key+"_email")
+    if use_booking_phone:
+        phone = default_phone
+        st.caption("WhatsApp will use the phone number in your booking details.")
+    else:
+        phone = st.text_input("WhatsApp number (if selected)", value=str(default_phone or ""),
+                              max_chars=40, key=key+"_whatsapp")
+    consent = st.checkbox("I own these contact details and agree to receive this demo ticket.",
+                          key=key+"_consent")
+    st.caption("A PDF is always available. External delivery is optional and uses third-party messaging services.")
+    return choice, email, phone, consent
+
+
+def open_ticket(reference):
+    if reference in st.session_state.get("ticket_records", {}):
+        st.session_state.ticket_dialog_reference = reference
+
+
 def close_reservation_dialog():
-    st.session_state.pop("reservation_dialog_receipt", None)
+    st.session_state.pop("ticket_dialog_reference", None)
+
+
+def register_confirmation_ticket(kind, result, payload, preferences):
+    """Create one receipt per committed transaction, and never send on rerun."""
+    ticket = tickets.build_ticket(kind, result, payload)
+    if ticket is None:
+        return None
+    reference = ticket["reference"]
+    records = st.session_state.setdefault("ticket_records", {})
+    if reference in records:
+        open_ticket(reference)
+        return reference
+
+    table, column = {
+        "place_order": ("orders", "order_id"),
+        "book_table": ("reservations", "reservation_id"),
+        "submit_complaint": ("complaints", "complaint_id"),
+    }[kind]
+    with database.get_connection() as conn:
+        saved = conn.execute(f"SELECT 1 FROM {table} WHERE {column}=?", (reference,)).fetchone()
+    if saved is None:
+        return None
+
+    # Store the ticket before attempting any network calls. A rerun or reopening
+    # the modal cannot trigger another email or WhatsApp message.
+    record = {"ticket": ticket, "pdf": None, "outcomes": {}, "pdf_error": False}
+    records[reference] = record
+    try:
+        record["pdf"] = tickets.ticket_pdf(ticket)
+    except Exception:
+        record["pdf_error"] = True
+    if record["pdf"] is not None and preferences:
+        with st.spinner("Preparing your confirmation ticket…"):
+            record["outcomes"] = tickets.deliver_ticket(ticket, record["pdf"], preferences)
+    elif record["pdf_error"] and preferences:
+        record["outcomes"] = {ch: {"ok": False, "message": "PDF could not be created; delivery was not attempted."}
+                              for ch in preferences}
+    open_ticket(reference)
+    return reference
 
 
 def show_reservation_dialog(receipt):
-    st.session_state.reservation_dialog_receipt = receipt
+    reference = receipt["reservation_id"]
+    if reference not in st.session_state.get("ticket_records", {}):
+        # Compatibility with a receipt created earlier in the same session.
+        register_confirmation_ticket("book_table", receipt, {}, {})
+    else:
+        open_ticket(reference)
 
 
-def reservation_dialog_markup(receipt):
-    """Build the compact receipt to match the approved confirmation design."""
-    table = receipt["table"]
-    arrival = datetime.fromisoformat(receipt["start_at"]).astimezone(PKT)
-    end = datetime.fromisoformat(receipt["end_at"]).astimezone(PKT)
-    rows = [("Reservation ID", receipt["reservation_id"]),
-            ("Selected table", f'T{int(table["table_id"]):02d}'),
-            ("Seating area", str(table["location"]).title()),
-            ("Guests", receipt["guests"]),
-            ("Date", arrival.strftime("%d %b %Y")),
-            ("Arrival time", arrival.strftime("%I:%M %p")),
-            ("End time", end.strftime("%I:%M %p")),
-            ("Booking fee", money(receipt["booking_fee_pkr"]))]
-    body = "".join(f'<tr><th scope="row">{escape(str(label))}</th><td>{escape(str(value))}</td></tr>'
-                   for label, value in rows)
-    return ('<div class="rv-confirmation-content"><div class="rv-thankyou-icon" aria-hidden="true"><span></span></div>'
-            '<div class="rv-thankyou-title">Reservation confirmed</div>'
-            '<div class="rv-thankyou-subtitle">Thank you for choosing Bar.B.Q Tonight.</div>'
-            '<table class="rv-confirmation-table" aria-label="Reservation details"><tbody>' + body +
-            '<tr><th scope="row">Status</th><td><span class="rv-confirmed-pill">Confirmed</span></td></tr></tbody></table>'
-            '<p class="rv-confirmation-footnote">Save your reservation ID. Your booking is stored in this application only.</p></div>')
+def confirmation_ticket_markup(ticket):
+    body = "".join(
+        f'<tr class="{"rv-ticket-total" if k == "Total" else ""}"><th scope="row">{escape(k)}</th>'
+        f'<td>{escape(v).replace(chr(10), "<br>")}</td></tr>'
+        for k, v in tickets.ticket_detail_rows(ticket)
+    )
+    status_class = "rv-pending-pill" if ticket["label"] == "Complaint" else ""
+    return ('<div class="rv-confirmation-content">'
+            '<div class="rv-ticket-brand"><div class="rv-ticket-name">Bar.B.Q Tonight</div>'
+            '<div class="rv-ticket-location">Clifton · Karachi</div></div>'
+            f'<div class="rv-thankyou-title">{escape(ticket["title"])}</div>'
+            f'<span class="rv-confirmed-pill {status_class}">{escape(ticket["status"])}</span>'
+            '<div class="rv-ticket-reference"><div class="rv-ticket-reference-label">Reference ID</div>'
+            f'<div class="rv-ticket-reference-id">{escape(ticket["reference"])}</div></div>'
+            '<table class="rv-confirmation-table" aria-label="Confirmation details"><tbody>' + body + '</tbody></table>'
+            f'<p class="rv-confirmation-footnote">Keep your reference for tracking. {escape(tickets.DEMO_NOTICE)}</p></div>')
 
 
 @st.dialog("Thank you!", width="small", on_dismiss=close_reservation_dialog)
-def reservation_confirmation_dialog(receipt):
-    """Use Streamlit's real centered modal; keep it open through incidental reruns."""
+def reservation_confirmation_dialog(reference):
+    """One branded dialog for orders, reservations and complaint receipts."""
+    record = st.session_state.get("ticket_records", {}).get(reference)
+    if not record:
+        close_reservation_dialog()
+        return
     with st.container(key="reservation_thankyou"):
-        st.markdown(reservation_dialog_markup(receipt), unsafe_allow_html=True)
+        st.markdown(confirmation_ticket_markup(record["ticket"]), unsafe_allow_html=True)
+        if record["pdf_error"]:
+            st.warning("The record is saved, but the PDF could not be generated.")
+        for channel, outcome in record["outcomes"].items():
+            label = "Email" if channel == "email" else "WhatsApp"
+            if outcome["ok"]:
+                st.success(label + ": " + outcome["message"])
+            else:
+                st.warning(label + ": " + outcome["message"])
+        if record["pdf"] is not None:
+            st.download_button("Download ticket (PDF)", data=record["pdf"],
+                               file_name=tickets.ticket_filename(record["ticket"]), mime="application/pdf",
+                               key="download_ticket_"+reference, use_container_width=True,
+                               on_click="ignore", icon=":material/download:")
         if st.button("Done", key="rv_thankyou_done", type="primary", use_container_width=True):
             close_reservation_dialog()
             st.rerun()
@@ -1562,20 +1658,41 @@ def review_pending():
             st.write("Cancellation requires at least two hours' notice in this application.")
 
         st.caption("This action affects only records in this application.")
+        creates_ticket = kind in ("place_order", "book_table", "submit_complaint")
+        raw_preferences = None
+        if creates_ticket:
+            # Stable for the current pending action; unique for future actions.
+            if not pending.get("_ticket_ui_key"):
+                pending["_ticket_ui_key"] = uuid4().hex
+            raw_preferences = ticket_preferences("chat_ticket_"+pending["_ticket_ui_key"], p.get("phone", ""))
         left, right = st.columns(2)
         if left.button("Confirm", type="primary", use_container_width=True, key="confirm_action"):
+            try:
+                preferences = tickets.validate_preferences(*raw_preferences) if raw_preferences else {}
+            except ValueError as exc:
+                st.error(str(exc))
+                return
             # Clear before committing to prevent double execution on reruns.
             st.session_state.pending_action = None
             try:
                 result = execute_web_action(pending)
                 if kind == "book_table" and result.get("status") == "confirmed":
                     result = verify_saved_reservation(result)
-                    st.session_state.reservation_dialog_receipt = result
                 st.session_state.last_receipt = {k:v for k,v in result.items()
                                                 if k not in ("note", "description", "items", "quote")}
                 append_message("assistant", action_receipt(kind, result), [kind],
                                order_receipt=((kind in ("place_order", "book_table") and result.get("status") == "confirmed")
                                               or (kind == "submit_complaint" and result.get("status") in ("submitted", "duplicate_complaint"))))
+                if creates_ticket:
+                    # Messaging errors must never be reported as transaction failures.
+                    try:
+                        ref = register_confirmation_ticket(kind, result, p, preferences)
+                        if ref:
+                            st.session_state.chat[-1]["ticket_reference"] = ref
+                    except Exception as ticket_error:
+                        print("Confirmation ticket error:", type(ticket_error).__name__)
+                        if result.get("status") in ("confirmed", "submitted"):
+                            append_message("assistant", "Your record was saved. The downloadable ticket could not be prepared.")
             except Exception as exc:
                 print("Local action error:", type(exc).__name__)
                 append_message("assistant", "The action could not be verified. Check its status before trying again.")
@@ -1856,6 +1973,9 @@ def render_reservation_room(location, tables, availability, guests, selected):
 
 
 def reservations_page():
+    if st.session_state.pop("rv_clear_ticket_fields", False):
+        for field in ("method", "email", "consent"):
+            st.session_state.pop("map_ticket_"+field, None)
     st.title("Reserve a table")
     st.caption("Choose your date, time and party size, then tap any available table to reserve it.")
     today = datetime.now(PKT).date()
@@ -1910,6 +2030,8 @@ def reservations_page():
                         on_click=show_reservation_dialog, args=(receipt,), use_container_width=True)
     if st.session_state.get("rv_booking_error"):
         st.warning(st.session_state.rv_booking_error)
+    if st.session_state.get("rv_ticket_warning"):
+        st.warning(st.session_state.pop("rv_ticket_warning"))
 
     st.subheader("Seating map")
     st.caption("Illustrative seating layout based on this application's stored table inventory. Not an official restaurant floor plan or live restaurant availability.")
@@ -1956,11 +2078,17 @@ def reservations_page():
             name_col, phone_col = st.columns(2, gap="medium")
             name = name_col.text_input("Full name", key="rv_customer_name", max_chars=120)
             phone = phone_col.text_input("Phone number", key="rv_customer_phone", max_chars=40)
+            raw_preferences = ticket_preferences("map_ticket", phone, use_booking_phone=True)
             st.caption("Confirm the selected table, guest count and time. This booking is stored in the application only.")
             submit = st.form_submit_button(f"Confirm booking · T{int(selected):02d}", type="primary", use_container_width=True)
         if submit:
             if not name.strip() or not phone.strip():
                 st.error("Please enter your name and phone number.")
+                return
+            try:
+                preferences = tickets.validate_preferences(*raw_preferences)
+            except ValueError as exc:
+                st.error(str(exc))
                 return
             payload = {"customer_name": name.strip(), "phone": phone.strip(), "guests": int(guests),
                        "booking_date": booking_date, "booking_time": booking_time}
@@ -1980,9 +2108,14 @@ def reservations_page():
                         f"Check reference {result.get('reservation_id', '—')} with the administrator before trying again.")
                     st.rerun()
                     return
-                st.session_state.reservation_dialog_receipt = result
+                try:
+                    register_confirmation_ticket("book_table", result, payload, preferences)
+                except Exception as ticket_error:
+                    print("Confirmation ticket error:", type(ticket_error).__name__)
+                    st.session_state["rv_ticket_warning"] = "Your reservation was saved. The ticket could not be prepared; use your reservation reference."
                 st.session_state.last_receipt = {k: v for k, v in result.items() if k != "note"}
                 st.session_state.rv_booking_receipt = result
+                st.session_state["rv_clear_ticket_fields"] = True
                 st.session_state.rv_booking_error = None
                 st.session_state.reservation_map_selected = None
                 st.rerun()
@@ -2627,9 +2760,9 @@ def main():
     top_navigation()
     # Render the modal at the start of the customer view. Keep the receipt in
     # session state until Done or dismissal, rather than consuming it on rerun.
-    booking_dialog = st.session_state.get("reservation_dialog_receipt")
-    if booking_dialog:
-        reservation_confirmation_dialog(booking_dialog)
+    ticket_dialog = st.session_state.get("ticket_dialog_reference")
+    if ticket_dialog:
+        reservation_confirmation_dialog(ticket_dialog)
     page = st.session_state.page
     if page == "Menu":
         menu_page()
