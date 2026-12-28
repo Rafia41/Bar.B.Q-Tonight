@@ -18,6 +18,8 @@ from dotenv import load_dotenv
 
 st.set_page_config(page_title="Bar.B.Q Tonight", page_icon=":material/restaurant:", layout="wide",
                    initial_sidebar_state="collapsed")
+# Keep Streamlit's own application toolbar in minimal mode.
+st.set_option("client.toolbarMode", "minimal")
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
 import database
@@ -955,6 +957,40 @@ p {line-height:1.75;}
   .st-key-chat_launcher .st-key-launcher_intro button:hover {
     background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0yIC0yIDc0IDY4IiBmaWxsPSJub25lIj4KICAgIDxnIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgICAgIDxwYXRoIGQ9Ik0yNCAxMFY2IiBzdHJva2U9IiNGNUU1RDEiIHN0cm9rZS13aWR0aD0iMi40Ii8+CiAgICAgIDxjaXJjbGUgY3g9IjI0IiBjeT0iNC44IiByPSIyLjciIGZpbGw9IiNFOEExN0IiLz4KICAgICAgPHJlY3QgeD0iNCIgeT0iMTciIHdpZHRoPSI1IiBoZWlnaHQ9IjE0IiByeD0iMi41IiBmaWxsPSIjRTdDREIxIi8+CiAgICAgIDxyZWN0IHg9IjM5IiB5PSIxNyIgd2lkdGg9IjUiIGhlaWdodD0iMTQiIHJ4PSIyLjUiIGZpbGw9IiNFN0NEQjEiLz4KICAgICAgPHJlY3QgeD0iOCIgeT0iMTAiIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMCIgcng9IjkiIGZpbGw9IiNGOEU5RDYiLz4KICAgICAgPHJlY3QgeD0iMTIiIHk9IjE1IiB3aWR0aD0iMjQiIGhlaWdodD0iMTgiIHJ4PSI2IiBmaWxsPSIjMTkzOTJDIi8+CiAgICAgIDxlbGxpcHNlIGN4PSIxOSIgY3k9IjIzLjUiIHJ4PSIzIiByeT0iMyIgZmlsbD0iI0VBRjZFMSI+PC9lbGxpcHNlPgogICAgICA8ZWxsaXBzZSBjeD0iMjkiIGN5PSIyMy41IiByeD0iMyIgcnk9IjMiIGZpbGw9IiNFQUY2RTEiPjwvZWxsaXBzZT4KICAgICAgPHBhdGggZD0iTTIxIDI5UTI0IDMxIDI3IDI5IiBzdHJva2U9IiNBOUQ1QjMiIHN0cm9rZS13aWR0aD0iMS42Ii8+CiAgICAgIDxwYXRoIGQ9Ik0xOCA0MUgzMFY0NEgxOFoiIGZpbGw9IiNFN0NEQjEiLz4KICAgICAgPHBhdGggZD0iTTEzIDU1VjQ5UTEzIDQyIDIwIDQySDI4UTM1IDQyIDM1IDQ5VjU1WiIgZmlsbD0iI0Y4RTlENiIvPgogICAgICA8cmVjdCB4PSIxOSIgeT0iNDYiIHdpZHRoPSIxMCIgaGVpZ2h0PSI0IiByeD0iMiIgZmlsbD0iIzMxNTc0NyIvPgogICAgICA8Y2lyY2xlIGN4PSIyNCIgY3k9IjQ4IiByPSIxLjE1IiBmaWxsPSIjRThBMTdCIi8+CiAgICAgIDxwYXRoIGQ9Ik0xMyA0Nkw4IDUxIiBzdHJva2U9IiNFN0NEQjEiIHN0cm9rZS13aWR0aD0iNCIvPgogICAgICA8Zz4KICAgICAgICA8cGF0aCBkPSJNMzUgNDdMNDMgNDNMNDkgMzMiIHN0cm9rZT0iI0U3Q0RCMSIgc3Ryb2tlLXdpZHRoPSI0LjUiLz4KICAgICAgICA8Y2lyY2xlIGN4PSI0MyIgY3k9IjQzIiByPSIzLjEiIGZpbGw9IiNFOEExN0IiLz4KICAgICAgICA8cGF0aCBkPSJNNDggMzNMNDcgMjVRNDcgMjMgNDkgMjNMNTEgMjhWMTdRNTEgMTUgNTMgMTVRNTUgMTUgNTUgMTdWMjVWMTVRNTUgMTMgNTcgMTRRNTkgMTQgNTkgMTZWMjZWMjBRNTkgMTggNjEgMTlMNjIgMjlRNjIgMzUgNTYgMzdMNTIgMzdaIiBmaWxsPSIjRjhFOUQ2IiBzdHJva2U9IiMzMTU3NDciIHN0cm9rZS13aWR0aD0iMS4xNSIvPgogICAgICAgIDxwYXRoIGQ9Ik01MSAzMUw1NSAyOSIgc3Ryb2tlPSIjRDNCQTlFIiBzdHJva2Utd2lkdGg9IjEuNCIvPgogICAgICA8L2c+CiAgICA8L2c+PC9zdmc+") !important;
     animation: none !important;
+  }
+}
+
+
+/* Hide framework chrome within the app document only.
+   Community Cloud can also render its own outer hosting controls; those
+   belong to the hosting page and cannot be guaranteed hidden by app CSS. */
+#MainMenu,
+[data-testid="stToolbar"],
+[data-testid="stAppDeployButton"],
+[data-testid="stAppViewerBadge"],
+[data-testid="stViewerBadge"],
+[data-testid="stManageAppButton"],
+[class*="viewerBadge_container__"],
+[class*="styles_viewerBadge__"],
+button[aria-label="Manage app" i],
+button[title="Manage app" i] {
+  display: none !important;
+  visibility: hidden !important;
+}
+@media (max-width: 767px) {
+  /* Keep the robot reachable if Community Cloud renders an external badge. */
+  .st-key-chat_launcher {
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+    z-index: 1000 !important;
+  }
+  .st-key-floating_chat {
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px)) !important;
+    max-height: calc(100vh - 98px) !important;
+    max-height: calc(100dvh - 98px - env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .st-key-assistant_body {
+    height: clamp(125px, calc(100vh - 248px), 430px) !important;
+    height: clamp(125px, calc(100dvh - 248px - env(safe-area-inset-bottom, 0px)), 430px) !important;
   }
 }
 
