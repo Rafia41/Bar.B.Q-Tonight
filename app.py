@@ -1381,7 +1381,7 @@ def run_customer_turn(prompt, append_user=True):
                     limited, retry_after, overflow, daily = rate_limit_info(exc)
                     if not limited:
                         append_message("assistant", say("I couldn't complete that request. Please check your connection and try again.", 'Maazrat, request mukammal nahi ho saki. Connection check karke dobara koshish karein.', 'معذرت، درخواست مکمل نہیں ہو سکی۔ کنکشن چیک کر کے دوبارہ کوشش کریں۔'))
-                        print("Bar.B.Q Tonight agent error:", type(exc).__name__)
+                        print("Bar.B.Q Tonight agent error:", type(exc).__name__, str(exc)[:500])
                         return
                     delay = max(2.0, retry_after + 1.0) if retry_after is not None else 15.0 * (attempt + 1)
                     # Long/daily quota errors should not loop or wait indefinitely.
