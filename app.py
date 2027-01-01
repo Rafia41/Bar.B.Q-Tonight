@@ -1236,7 +1236,7 @@ def render_message(message, index):
         prompt = message.get("source_prompt", "")
         if not language:
             language = "english"
-            for previous in st.session_state.chat[:index]:
+            for previous in (st.session_state.chat[:index] if isinstance(index, int) else []):
                 if previous.get("role") == "user":
                     prompt = previous.get("text", "")
                     language = detect_customer_language(prompt, language)
